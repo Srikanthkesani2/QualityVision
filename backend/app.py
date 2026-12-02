@@ -3,6 +3,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+
 from sqlalchemy import event, text
 
 from .config import Config, ROOT
@@ -13,8 +14,11 @@ def enable_foreign_keys(
     dbapi_connection,
     connection_record,
 ):
+
     cursor = dbapi_connection.cursor()
+
     cursor.execute("PRAGMA foreign_keys=ON")
+
     cursor.close()
 
 
@@ -23,6 +27,8 @@ def create_app():
     app = Flask(__name__)
 
     app.config.from_object(Config)
+
+    app.json.sort_keys = False
 
     CORS(
         app,
@@ -36,16 +42,17 @@ def create_app():
         },
     )
 
-    folders = [
+    directories = [
         ROOT / "instance",
-        Config.UPLOAD_FOLDER,
-        Config.HEATMAP_FOLDER,
-        Config.MODEL_FOLDER,
-        Config.EVALUATION_FOLDER,
+        app.config["UPLOAD_FOLDER"],
+        app.config["HEATMAP_FOLDER"],
+        app.config["MODEL_FOLDER"],
+        app.config["EVALUATION_FOLDER"],
     ]
 
-    for folder in folders:
-        Path(folder).mkdir(
+    for directory in directories:
+
+        Path(directory).mkdir(
             parents=True,
             exist_ok=True,
         )
@@ -66,6 +73,7 @@ def create_app():
 
     @app.get("/")
     def home():
+
         return jsonify({
             "application": "QualityVision",
             "message": "Backend is running",
@@ -76,55 +84,68 @@ def create_app():
     def health():
 
         try:
-            db.session.execute(text("SELECT 1"))
+
+            db.session.execute(
+                text("SELECT 1")
+            )
+
             database_status = "connected"
 
         except Exception:
+
             db.session.rollback()
-            database_status = "unavailable"
+
+            database_status = "disconnected"
+
+        model_folder = Path(
+            app.config["MODEL_FOLDER"]
+        )
+
+        evaluation_folder = Path(
+            app.config["EVALUATION_FOLDER"]
+        )
 
         model_exists = (
-            Config.MODEL_FOLDER
-            / "patchcore_bottle_v1.pt"
+            model_folder / "patchcore_bottle_v1.pt"
         ).is_file()
 
         calibration_exists = (
-            Config.MODEL_FOLDER
-            / "threshold.json"
+            model_folder / "threshold.json"
         ).is_file()
 
         evaluation_exists = (
-            Config.EVALUATION_FOLDER
-            / "metrics.json"
+            evaluation_folder / "metrics.json"
         ).is_file()
 
+        healthy = database_status == "connected"
+
         return jsonify({
+            "application": "QualityVision",
             "status": (
                 "healthy"
-                if database_status == "connected"
+                if healthy
                 else "degraded"
             ),
             "database": database_status,
             "model_file_exists": model_exists,
             "calibration_file_exists": calibration_exists,
             "evaluation_file_exists": evaluation_exists,
-        }), (
-            200
-            if database_status == "connected"
-            else 503
-        )
+        }), 200 if healthy else 503
 
     @app.errorhandler(413)
     def file_too_large(error):
+
         return jsonify({
             "error": "File exceeds the 10 MB limit"
         }), 413
 
     from .routes.suppliers import suppliers_bp
     from .routes.batches import batches_bp
+    from .routes.inspections import inspections_bp
 
     app.register_blueprint(suppliers_bp)
     app.register_blueprint(batches_bp)
+    app.register_blueprint(inspections_bp)
 
     return app
 
@@ -135,6 +156,6 @@ if __name__ == "__main__":
 
     app.run(
         host="127.0.0.1",
-        port=5000,
+        port=8000,
         debug=False,
     )

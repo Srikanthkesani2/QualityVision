@@ -8,6 +8,7 @@ from pathlib import Path
 from .inference import QualityVisionAI
 from .heatmap import generate_heatmap
 
+
 ROOT = Path(__file__).resolve().parents[2]
 
 THRESHOLD_PATH = (
@@ -44,7 +45,8 @@ class InspectionEngine:
         )
 
         HEATMAP_DIR.mkdir(
-            parents=True, exist_ok=True
+            parents=True,
+            exist_ok=True,
         )
 
     def inspect(self, image_path):
@@ -60,11 +62,15 @@ class InspectionEngine:
 
         prediction = self.ai.predict(image_path)
 
-        score = prediction["anomaly_score"]
+        score = float(
+            prediction["anomaly_score"]
+        )
+
+        anomaly_map = prediction["anomaly_map"]
 
         is_anomalous = score > self.threshold
 
-        status = (
+        ai_status = (
             "Needs review"
             if is_anomalous
             else "Looks normal"
@@ -74,24 +80,33 @@ class InspectionEngine:
             HEATMAP_DIR / f"{inspection_id}.png"
         )
 
-        generate_heatmap(
-            image_path=image_path,
-            anomaly_map=prediction["anomaly_map"],
-            pixel_reference=self.pixel_reference,
-            output_path=heatmap_path,
-        )
+        try:
 
-        elapsed = time.perf_counter() - start
+            generate_heatmap(
+                image_path=image_path,
+                anomaly_map=anomaly_map,
+                pixel_reference=self.pixel_reference,
+                output_path=heatmap_path,
+            )
+
+        except Exception:
+
+            heatmap_path.unlink(missing_ok=True)
+            raise
+
+        processing_time_ms = (
+            time.perf_counter() - start
+        ) * 1000
 
         return {
             "inspection_id": inspection_id,
-            "ai_status": status,
+            "ai_status": ai_status,
             "is_anomalous": is_anomalous,
-            "anomaly_score": round(score, 6),
+            "anomaly_score": score,
             "threshold": self.threshold,
             "model_version": self.ai.model_version,
             "processing_time_ms": round(
-                elapsed * 1000, 2
+                processing_time_ms, 2
             ),
             "original_image": str(image_path),
             "heatmap_image": str(heatmap_path),
