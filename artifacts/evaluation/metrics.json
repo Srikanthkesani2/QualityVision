@@ -1,0 +1,54 @@
+{
+  "model_version": "patchcore-bottle-v1",
+  "dataset": "MVTec AD Bottle",
+  "device": "CPU",
+  "test_images": 83,
+  "threshold": 8.405560493469238,
+  "accuracy": 0.9397590361445783,
+  "precision": 0.9264705882352942,
+  "recall": 1.0,
+  "f1_score": 0.9618320610687023,
+  "specificity": 0.75,
+  "image_auroc": 1.0,
+  "pixel_auroc": 0.9763852010307434,
+  "confusion_matrix": {
+    "true_negative": 15,
+    "false_positive": 5,
+    "false_negative": 0,
+    "true_positive": 63
+  },
+  "inference_time_ms": {
+    "mean": 37.343915626457516,
+    "median": 35.36204199917847,
+    "minimum": 34.316667002713075,
+    "maximum": 102.29720799907227,
+    "p95": 39.89254199841525
+  },
+  "category_results": {
+    "broken_large": {
+      "total": 20,
+      "correct": 20,
+      "incorrect": 0,
+      "accuracy": 1.0
+    },
+    "broken_small": {
+      "total": 22,
+      "correct": 22,
+      "incorrect": 0,
+      "accuracy": 1.0
+    },
+    "contamination": {
+      "total": 21,
+      "correct": 21,
+      "incorrect": 0,
+      "accuracy": 1.0
+    },
+    "good": {
+      "total": 20,
+      "correct": 15,
+      "incorrect": 5,
+      "accuracy": 0.75
+    }
+  },
+  "evaluated_at": "2026-12-02T19:24:30.371399+00:00"
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "inspection_id": "e285274ee08b4e1a8daa1109d9037836",
+    "ai_status": "Looks normal",
+    "is_anomalous": false,
+    "anomaly_score": 8.122379,
+    "threshold": 8.405560493469238,
+    "model_version": "patchcore-bottle-v1",
+    "processing_time_ms": 223.63,
+    "original_image": "/Users/kesanisrikanthreddy/QualityVision/data/dataset/bottle/test/good/000.png",
+    "heatmap_image": "/Users/kesanisrikanthreddy/QualityVision/storage/heatmaps/e285274ee08b4e1a8daa1109d9037836.png",
+    "manual_decision": "Pending",
+    "dataset_category": "good",
+    "actual_label": "Normal"
+  },
+  {
+    "inspection_id": "cb847704db984920af41fb7846788c07",
+    "ai_status": "Needs review",
+    "is_anomalous": true,
+    "anomaly_score": 19.620108,
+    "threshold": 8.405560493469238,
+    "model_version": "patchcore-bottle-v1",
+    "processing_time_ms": 105.22,
+    "original_image": "/Users/kesanisrikanthreddy/QualityVision/data/dataset/bottle/test/broken_large/000.png",
+    "heatmap_image": "/Users/kesanisrikanthreddy/QualityVision/storage/heatmaps/cb847704db984920af41fb7846788c07.png",
+    "manual_decision": "Pending",
+    "dataset_category": "broken_large",
+    "actual_label": "Defective"
+  },
+  {
+    "inspection_id": "30f040d4f72c4c7fba4939d0b90c7e89",
+    "ai_status": "Needs review",
+    "is_anomalous": true,
+    "anomaly_score": 14.335794,
+    "threshold": 8.405560493469238,
+    "model_version": "patchcore-bottle-v1",
+    "processing_time_ms": 101.21,
+    "original_image": "/Users/kesanisrikanthreddy/QualityVision/data/dataset/bottle/test/broken_small/000.png",
+    "heatmap_image": "/Users/kesanisrikanthreddy/QualityVision/storage/heatmaps/30f040d4f72c4c7fba4939d0b90c7e89.png",
+    "manual_decision": "Pending",
+    "dataset_category": "broken_small",
+    "actual_label": "Defective"
+  },
+  {
+    "inspection_id": "c24619d6ebb64f0eb0aed7ccda4a9c03",
+    "ai_status": "Needs review",
+    "is_anomalous": true,
+    "anomaly_score": 17.263472,
+    "threshold": 8.405560493469238,
+    "model_version": "patchcore-bottle-v1",
+    "processing_time_ms": 102.36,
+    "original_image": "/Users/kesanisrikanthreddy/QualityVision/data/dataset/bottle/test/contamination/000.png",
+    "heatmap_image": "/Users/kesanisrikanthreddy/QualityVision/storage/heatmaps/c24619d6ebb64f0eb0aed7ccda4a9c03.png",
+    "manual_decision": "Pending",
+    "dataset_category": "contamination",
+    "actual_label": "Defective"
+  }
+]
