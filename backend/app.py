@@ -121,8 +121,10 @@ def create_app():
         }), 413
 
     from .routes.suppliers import suppliers_bp
+    from .routes.batches import batches_bp
 
     app.register_blueprint(suppliers_bp)
+    app.register_blueprint(batches_bp)
 
     return app
 
