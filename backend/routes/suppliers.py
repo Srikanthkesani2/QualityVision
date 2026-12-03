@@ -64,7 +64,10 @@ def validate(data):
 def list_suppliers():
 
     search = request.args.get("search", "").strip()
-    status = request.args.get("status", "").strip()
+    status = request.args.get("status", "").strip().capitalize()
+
+    if status == "All":
+        status = ""
 
     query = Supplier.query
 
