@@ -1,0 +1,22 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.DS_Store": true,
+    "**/.pytest_cache": true,
+    "**/.git": true,
+    ".venv": true,
+    "frontend/node_modules": true,
+    "frontend/.output": true,
+    "frontend/.wrangler": true,
+    "frontend/.lovable": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.venv": true,
+    "data/dataset": true,
+    "artifacts/models": true,
+    "storage": true,
+    "frontend/.output": true
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+}

@@ -17,3 +17,13 @@ instance/
 *.ckpt
 *.pth
 *.pt
+# Frontend generated files
+frontend/.output/
+frontend/.wrangler/
+frontend/.tanstack/
+frontend/.vite/
+frontend/coverage/
+
+# Preserve environment templates
+!.env.example
+!frontend/.env.example
