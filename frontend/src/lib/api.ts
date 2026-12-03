@@ -1,3 +1,4 @@
+import { key } from "./rules";
 // Centralized typed client for the local QualityVision Flask backend.
 export const API_BASE: string = (
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) || "http://127.0.0.1:8000"
@@ -129,11 +130,36 @@ export interface Sample {
   image_url: string;
 }
 
+
+// Convert frontend enum values to Flask's canonical values.
+const STATUS_MAP: Record<string, string> = {
+  active: "Active",
+  inactive: "Inactive",
+  dispatched: "Dispatched",
+  in_transit: "In transit",
+  received: "Received",
+  pending: "Pending",
+  accepted: "Accepted",
+  rejected: "Rejected",
+  looks_normal: "Looks normal",
+  needs_review: "Needs review",
+};
+
+export function canonicalStatus(value: string): string {
+  const normalized = key(value);
+  return STATUS_MAP[normalized] ?? value;
+}
+
 type Query = Record<string, string | number | undefined | null>;
 function qs(q?: Query) {
   if (!q) return "";
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  for (const [k, v] of Object.entries(q)) {
+    if (v === undefined || v === null || v === "") continue;
+    const isStatus = ["status", "delivery_status", "manual_decision", "ai_status"].includes(k);
+    if (isStatus && String(v).toLowerCase() === "all") continue;
+    p.set(k, isStatus ? canonicalStatus(String(v)) : String(v));
+  }
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -193,7 +219,7 @@ export const api = {
   batch: (id: number) => request<Batch>(`/api/batches/${id}`),
   createBatch: (b: BatchInput) => request<Batch>("/api/batches", json("POST", b)),
   setBatchStatus: (id: number, delivery_status: string) =>
-    request<Batch>(`/api/batches/${id}/status`, json("PATCH", { delivery_status })),
+    request<Batch>(`/api/batches/${id}/status`, json("PATCH", { delivery_status: canonicalStatus(delivery_status) })),
   inspections: (q?: Query) => request<Inspection[]>(`/api/inspections${qs(q)}`),
   inspection: (id: number) => request<Inspection>(`/api/inspections/${id}`),
   inspect: (batch_id: number, image: File) => {
@@ -203,7 +229,7 @@ export const api = {
     return request<Inspection>("/api/inspections", { method: "POST", body: fd });
   },
   decide: (id: number, manual_decision: string, notes: string) =>
-    request<Inspection>(`/api/inspections/${id}/decision`, json("PATCH", { manual_decision, notes })),
+    request<Inspection>(`/api/inspections/${id}/decision`, json("PATCH", { manual_decision: canonicalStatus(manual_decision), notes })),
   dashboard: () => request<Dashboard>("/api/dashboard"),
   report: (id: number) => request<BatchReport>(`/api/reports/batch/${id}`),
   csv: async () => (await raw("/api/reports/inspections.csv")).blob(),
