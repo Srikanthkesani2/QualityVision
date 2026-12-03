@@ -54,6 +54,11 @@ def validate(data):
         return "Supplier name is required"
 
     if "status" in data:
+        if not isinstance(data["status"], str):
+            return "Invalid supplier status"
+
+        data["status"] = data["status"].strip().capitalize()
+
         if data["status"] not in ("Active", "Inactive"):
             return "Invalid supplier status"
 

@@ -60,7 +60,7 @@ function Suppliers() {
   const [sel, setSel] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState(false);
   const list = useSuppliers({ search: q || undefined, status: status || undefined });
-  const toggle = useMut((s: Supplier) => api.updateSupplier(s.id, { status: s.status === "active" ? "inactive" : "active" }), ["suppliers", "dashboard"], "Status updated");
+  const toggle = useMut((s: Supplier) => api.updateSupplier(s.id, { status: s.status === "Active" ? "Inactive" : "Active" }), ["suppliers", "dashboard"], "Status updated");
   const creating = !!search.new;
 
   return (
@@ -77,7 +77,7 @@ function Suppliers() {
           <Input aria-label="Search suppliers" placeholder="Search name, code, email…" value={q} onChange={(e) => setQ(e.target.value)} className="rounded-none pl-9" />
         </div>
         <div className="flex border border-border" role="group" aria-label="Status filter">
-          {[["", "All"], ["active", "Active"], ["inactive", "Inactive"]].map(([v, l]) => (
+          {[["", "All"], ["Active", "Active"], ["Inactive", "Inactive"]].map(([v, l]) => (
             <button key={v} onClick={() => setStatus(v!)} aria-pressed={status === v} className={`px-4 text-sm ${status === v ? "bg-accent text-foreground" : "text-muted-foreground"}`}>{l}</button>
           ))}
         </div>
@@ -95,7 +95,7 @@ function Suppliers() {
                   <td className={td}>{s.name}</td>
                   <td className={`${td} text-muted-foreground`}>{s.email || s.phone || "—"}</td>
                   <td className={`${td} font-mono`}>{s.batch_count}</td>
-                  <td className={td}>{s.status === "active" ? <Tag tone="lime">Active</Tag> : <Tag>Inactive</Tag>}</td>
+                  <td className={td}>{s.status === "Active" ? <Tag tone="lime">Active</Tag> : <Tag>Inactive</Tag>}</td>
                   <td className={`${td} text-muted-foreground`}>{date(s.created_at, false)}</td>
                   <td className={td}><Button size="sm" variant="ghost" onClick={(e) => (e.stopPropagation(), setSel(s), setEditing(false))}>Details</Button></td>
                 </tr>
@@ -130,12 +130,12 @@ function Suppliers() {
                   <div className="flex gap-2">
                     <Button variant="outline" className="rounded-none" onClick={() => setEditing(true)}>Edit</Button>
                     <Button
-                      variant={sel.status === "active" ? "destructive" : "default"}
+                      variant={sel.status === "Active" ? "destructive" : "default"}
                       className="rounded-none"
                       disabled={toggle.isPending}
                       onClick={() => toggle.mutate(sel, { onSuccess: () => setSel(null) })}
                     >
-                      {sel.status === "active" ? "Deactivate" : "Activate"}
+                      {sel.status === "Active" ? "Deactivate" : "Activate"}
                     </Button>
                   </div>
                 </div>
