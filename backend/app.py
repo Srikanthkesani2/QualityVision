@@ -142,10 +142,16 @@ def create_app():
     from .routes.suppliers import suppliers_bp
     from .routes.batches import batches_bp
     from .routes.inspections import inspections_bp
+    from .routes.dashboard import dashboard_bp
+    from .routes.reports import reports_bp
+    from .routes.system import system_bp
 
     app.register_blueprint(suppliers_bp)
     app.register_blueprint(batches_bp)
     app.register_blueprint(inspections_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(system_bp)
 
     return app
 

@@ -5,7 +5,7 @@ from datetime import date
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-BASE = "http://127.0.0.1:5000/api"
+BASE = "http://127.0.0.1:8000/api"
 
 
 def api(method, path, data=None):
