@@ -46,3 +46,5 @@ Open `http://127.0.0.1:5173`. The web workflows work with the web dependencies. 
 AI flags are anomaly observations. Manual decisions are recorded separately. An observation can represent the same product as another image or video frame. QualityVision does not infer manufacturing defect rates or lot coverage from these records.
 
 QualityVision 2.1 adds [experimental general inspection](docs/GENERAL_INSPECTION.md) alongside the specialized workflow. General model scores remain uncalibrated and require human review.
+
+The final academic scope adds [local webcam intake, batch policy and NCR export](docs/FINAL_LOCAL_WORKFLOW.md). The [nine-slide presentation copy](docs/FINAL_PPT_CONTENT.md) documents the implemented stack and validation limits.

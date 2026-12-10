@@ -57,7 +57,7 @@ The archive contains the SQLite database, uploaded images and prepared observati
 
 ## Upgrade an existing Apple Silicon installation
 
-Stop the local Flask process and any training job. Review `git status --short` before changing branches. Preserve local edits on your own branch, and stage only the files you intend to keep in Git. The delivery installer runs from a clean checkout and does not switch, stash, or reset Git branches.
+Stop the local Flask process and any training job. Review `git status --short` before changing branches. Preserve local edits on your own branch, and stage only the files you intend to keep in Git. The delivery installer requires clean tracked files. It leaves untracked work in place and does not switch, stash, or reset Git branches.
 
 From the integrated checkout, use macOS 15 or newer, native Apple Silicon Python 3.12, Node 22.12+ or 24, and Bun:
 
@@ -85,3 +85,5 @@ Open `http://127.0.0.1:5173`. The local API defaults to `127.0.0.1:8000`, as doe
 ## Optional experimental general models
 
 Use the [General Inspection guide](GENERAL_INSPECTION.md) for the one-command Mac setup, verified offline model cache, and the independent smartphone validation gate. Base installation still supports the existing specialized workflow.
+
+For webcam setup, the backup-first upgrade, and quality review, see the [final local workflow](FINAL_LOCAL_WORKFLOW.md).

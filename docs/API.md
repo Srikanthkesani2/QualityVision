@@ -46,3 +46,18 @@ Send `inspection_mode=general` to `POST /api/inspection-sessions`. Omitting this
 | GET `/{id}/report.json` | Download database-backed general results and evidence links. |
 
 General rows are stored in new SQLite tables. Existing inspection IDs, historical results, checkpoint files and specialized endpoints are preserved. General counts are separate in the batch report. See the [experimental workflow and benchmark](GENERAL_INSPECTION.md).
+
+## Receipt camera and quality evidence
+
+Webcam stills use the existing session intake with multipart `mode=single` and `capture_source=webcam`. Specialized requests also require `confirm_model_match=true`. `GET /api/inspection-sessions/webcam` returns the currently pending camera session or null. The response's engine and ID determine whether to poll General or advance Specialized. A second pending camera still returns 409.
+
+| Route under `/api/quality` | Contract |
+| --- | --- |
+| GET `/batches/{id}` | Evidence, receipt quantities, versioned policy, nullable coverage and advisory reasons |
+| PUT `/batches/{id}/unit-evidence` | JSON `engine`, `observation_id`, `unit_code`. Empty code removes the association only. Positive assignment requires a terminal human review and receipt. |
+| POST `/policies` | JSON `category`, `base_version`, `limits` for coverage, defect rate, discrepancy and confirmed-observation hold. Stale versions return 409. |
+| GET `/suppliers` | Supplier/category cohorts with sample sizes and receipt-month trends |
+| GET/POST `/batches/{id}/incidents` | List immutable snapshots or create one using `observations: [{engine,id}]` of manually rejected items |
+| GET `/incidents/{id}.pdf` or `.csv` | Download the saved report with a numeric local filename |
+
+General scores never become calibrated AI flags in these aggregates.
