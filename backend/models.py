@@ -363,3 +363,66 @@ class TrainingJob(db.Model):
     version = db.Column(db.String(100), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="Running")
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class GeneralSession(db.Model):
+    """General observations deliberately live outside calibrated PatchCore records."""
+
+    __tablename__ = "general_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), index=True)
+    mode = db.Column(db.String(10), nullable=False)
+    prompt = db.Column(db.String(160), nullable=False, default="")
+    detector = db.Column(db.String(20), nullable=False)
+    layout = db.Column(db.JSON)
+    references = db.Column(db.JSON, nullable=False, default=list)
+    video = db.Column(db.String(64))
+    fps = db.Column(db.Float)
+    source_frames = db.Column(db.Integer)
+    source_fps = db.Column(db.Float)
+    status = db.Column(db.String(20), nullable=False, default="queued", index=True)
+    cancel_requested = db.Column(db.Boolean, nullable=False, default=False)
+    error = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    frames = db.relationship("GeneralFrame", order_by="GeneralFrame.sequence")
+
+
+class GeneralFrame(db.Model):
+    __tablename__ = "general_frames"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, db.ForeignKey("general_sessions.id"), nullable=False)
+    sequence = db.Column(db.Integer, nullable=False)
+    timestamp_ms = db.Column(db.Integer)
+    filename = db.Column(db.String(64))
+    annotated = db.Column(db.String(64))
+    localized = db.Column(db.Boolean, nullable=False, default=False)
+    error = db.Column(db.String(255))
+    observations = db.relationship("GeneralObservation", order_by="GeneralObservation.id")
+
+    __table_args__ = (db.UniqueConstraint("session_id", "sequence"),)
+
+
+class GeneralObservation(db.Model):
+    __tablename__ = "general_observations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    frame_id = db.Column(db.Integer, db.ForeignKey("general_frames.id"), nullable=False, index=True)
+    label = db.Column(db.String(160), nullable=False)
+    region_type = db.Column(db.String(20), nullable=False)
+    box = db.Column(db.JSON)
+    detector_confidence = db.Column(db.Float)
+    detector_version = db.Column(db.String(200))
+    crop = db.Column(db.String(64))
+    heatmap = db.Column(db.String(64))
+    raw_map = db.Column(db.String(64))
+    engine_type = db.Column(db.String(30), nullable=False, default="winclip")
+    model_version = db.Column(db.String(200))
+    checkpoint_version = db.Column(db.String(128))
+    score = db.Column(db.Float)
+    elapsed_ms = db.Column(db.Float)
+    triage = db.Column(db.String(30))
+    error = db.Column(db.String(255))
+    manual_decision = db.Column(db.String(20), nullable=False, default="Pending")
+    notes = db.Column(db.Text)

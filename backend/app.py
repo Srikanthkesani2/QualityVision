@@ -146,6 +146,11 @@ def create_app(test_config=None):
         }), 200 if healthy else 503
 
     @app.before_request
+    def ensure_general_worker():
+        from .general_inspection import start_worker
+        start_worker()
+
+    @app.before_request
     def set_session_upload_limit():
         from flask import request
         if request.endpoint in {"sessions.create", "training.upload"}:
@@ -169,6 +174,8 @@ def create_app(test_config=None):
     app.register_blueprint(products_bp)
     from .routes.sessions import sessions_bp
     app.register_blueprint(sessions_bp)
+    from .routes.general_sessions import general_bp
+    app.register_blueprint(general_bp)
     from .routes.training import training_bp
     app.register_blueprint(training_bp)
 
