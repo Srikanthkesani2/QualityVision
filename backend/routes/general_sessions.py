@@ -6,6 +6,7 @@ import shutil
 
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 from sqlalchemy.orm import selectinload
+from PIL import Image
 
 from ..extensions import db
 from ..general_inspection import (
@@ -30,7 +31,7 @@ def observation_details(item, run_id):
         "detector_confidence": item.detector_confidence, "detector_version": item.detector_version,
         "engine_type": item.engine_type, "model_version": item.model_version,
         "checkpoint_version": item.checkpoint_version, "raw_anomaly_score": item.score,
-        "calibration_status": "uncalibrated", "threshold": None,
+        "calibration_status": item.calibration_status, "threshold": item.threshold,
         "inference_ms": item.elapsed_ms, "triage": item.triage, "error": item.error,
         "crop_url": url(run_id, item.crop), "heatmap_url": url(run_id, item.heatmap),
         "raw_map_url": url(run_id, item.raw_map), "manual_decision": item.manual_decision,
@@ -46,6 +47,7 @@ def summary(run):
         "prompt": run.prompt, "detector": run.detector, "status": run.status, "error": run.error,
         "cancel_requested": run.cancel_requested, "created_at": run.created_at.isoformat(),
         "fps": run.fps, "reference_count": len(run.references),
+        "source_video_url": url(run.id, run.video),
         "total_frames": expected, "localized_frames": sum(frame.localized for frame in run.frames),
         "annotated_frames": sum(frame.annotated is not None for frame in run.frames),
         "detected": sum(item.region_type == "detected" for item in items),
@@ -66,6 +68,7 @@ def details(run):
         "frames": [{
             "id": frame.id, "sequence": frame.sequence, "timestamp_ms": frame.timestamp_ms,
             "original_url": url(run.id, frame.filename), "annotated_url": url(run.id, frame.annotated),
+            "source_url": url(run.id, frame.source),
             "error": frame.error,
             "observations": [observation_details(item, run.id) for item in frame.observations],
         } for frame in run.frames],
@@ -144,7 +147,13 @@ def create_general():
                     ))
                 else:
                     save_png(folder / filename, image)
-                    db.session.add(GeneralFrame(session_id=run.id, sequence=index, filename=filename))
+                    uploaded.stream.seek(0)
+                    with Image.open(uploaded.stream) as source_image:
+                        suffix = "png" if source_image.format == "PNG" else "jpg"
+                    uploaded.stream.seek(0)
+                    source = f"input-{index}.{suffix}"
+                    uploaded.save(folder / source)
+                    db.session.add(GeneralFrame(session_id=run.id, sequence=index, filename=filename, source=source))
         db.session.commit()
     except Exception as error:
         db.session.rollback()
@@ -181,12 +190,15 @@ def control(run_id, action):
         return jsonify(error="General session not found"), 404
     if action == "cancel" and run.status not in TERMINAL:
         run.cancel_requested = True
+        if run.status == "queued":
+            run.status = "cancelled"
     elif action == "resume":
-        if run.status not in {"cancelled", "failed"}:
+        if run.status in {"cancelled", "failed"}:
+            run.status = "queued"
+            run.cancel_requested = False
+            run.error = None
+        elif run.status == "completed" or run.cancel_requested:
             return jsonify(error="Only a cancelled or failed session can be resumed"), 409
-        run.status = "queued"
-        run.cancel_requested = False
-        run.error = None
     db.session.commit()
     start_worker()
     return jsonify(details(run))
@@ -215,20 +227,23 @@ def review(run_id, item_id):
 
 @general_bp.get("/<int:run_id>/evidence/<filename>")
 def evidence(run_id, filename):
-    if not re.fullmatch(r"(?:frame|annotated|crop|heatmap|map)-[0-9]+(?:-[0-9]+)?\.(?:png|npy)", filename):
+    if not re.fullmatch(
+        r"(?:(?:frame|annotated|crop|heatmap|map|input)-[0-9]+(?:-[0-9]+)?\.(?:png|jpg|npy)|source\.(?:mp4|mov|avi|webm))",
+        filename,
+    ):
         return jsonify(error="Evidence not found"), 404
     run = db.session.get(GeneralSession, run_id)
     if run is None:
         return jsonify(error="Evidence not found"), 404
     allowed = {
         asset for frame in run.frames for asset in
-        (frame.filename, frame.annotated, *(asset for item in frame.observations
+        (frame.filename, frame.source, frame.annotated, *(asset for item in frame.observations
                                            for asset in (item.crop, item.heatmap, item.raw_map)))
         if asset
     }
-    if filename not in allowed:
+    if filename not in allowed and filename != run.video:
         return jsonify(error="Evidence not found"), 404
-    return send_from_directory(work_folder(run_id), filename, as_attachment=filename.endswith(".npy"))
+    return send_from_directory(work_folder(run_id), filename, as_attachment=filename.endswith(".npy") or filename == run.video)
 
 
 @general_bp.get("/<int:run_id>/report.json")

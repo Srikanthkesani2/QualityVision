@@ -128,6 +128,7 @@ export function GeneralInspection({
   initialBatch: number | undefined;
   initialRun: number | undefined;
 }) {
+  const [batchId, setBatchId] = useState<number | null>(initialBatch ?? null);
   const [mode, setMode] = useState<InspectionMode>("single");
   const [grid, setGrid] = useState(false);
   const [selected, setSelected] = useState<number | null>(initialRun ?? null);
@@ -201,7 +202,12 @@ export function GeneralInspection({
           </label>
           <label>
             Received batch (optional)
-            <select name="batch_id" className={selectClass} defaultValue={initialBatch ?? ""}>
+            <select
+              name="batch_id"
+              className={selectClass}
+              value={batchId ?? ""}
+              onChange={(event) => setBatchId(Number(event.target.value) || null)}
+            >
               <option value="">Independent inspection</option>
               {batches.data
                 ?.filter((batch) => batch.delivery_status === "Received")
@@ -391,6 +397,11 @@ export function GeneralInspection({
               Download JSON report
             </a>
           </div>
+          {run.source_video_url && (
+            <a className="text-sm text-primary underline" href={assetUrl(run.source_video_url)!}>
+              Download original video
+            </a>
+          )}
           {run.frames.map((frame) => (
             <article key={frame.id} className="space-y-2 border border-border p-3">
               <h3 className="font-medium">
@@ -404,7 +415,11 @@ export function GeneralInspection({
                 </p>
               )}
               {(frame.annotated_url || frame.original_url) && (
-                <a href={assetUrl(frame.original_url)!} target="_blank" rel="noreferrer">
+                <a
+                  href={assetUrl(frame.source_url ?? frame.original_url)!}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   <img
                     className="max-h-80 w-auto"
                     loading="lazy"

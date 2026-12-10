@@ -35,6 +35,7 @@ export interface GeneralSummary {
   cancel_requested: boolean;
   created_at: string;
   fps: number | null;
+  source_video_url: string | null;
   reference_count: number;
   total_frames: number;
   localized_frames: number;
@@ -55,6 +56,7 @@ export interface GeneralSession extends GeneralSummary {
     sequence: number;
     timestamp_ms: number | null;
     original_url: string | null;
+    source_url: string | null;
     annotated_url: string | null;
     error: string | null;
     observations: GeneralObservation[];

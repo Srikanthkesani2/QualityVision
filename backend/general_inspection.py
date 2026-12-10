@@ -211,15 +211,19 @@ def score_observations(run, folder, directory):
         for frame in run.frames for observation in frame.observations
     )
     references = [read_png(folder / ref) for ref in run.references]
+    engine = None
+    error = None
     for prompt, items in labels.items():
         if cancelled(run):
             return False
-        try:
-            engine = WinClip(directory, prompt, references)
-            error = None
-        except ModelUnavailable as unavailable:
-            engine = None
-            error = str(unavailable)
+        if used < MAX_INFERENCES and error is None:
+            try:
+                if engine is None:
+                    engine = WinClip(directory, prompt, references)
+                else:
+                    engine.set_prompt(prompt)
+            except ModelUnavailable as unavailable:
+                error = str(unavailable)
         for observation in items:
             if cancelled(run):
                 return False
@@ -251,7 +255,7 @@ def score_observations(run, folder, directory):
                     observation.error = "Anomaly scoring failed for this region"
                     observation.triage = "unsupported"
             db.session.commit()
-        del engine
+    del engine
     for frame in run.frames:
         if cancelled(run):
             return False

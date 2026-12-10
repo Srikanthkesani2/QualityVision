@@ -60,8 +60,16 @@ class WinClip:
                 self.model = torch_model.WinClipModel(
                     class_name=prompt or "product", reference_images=refs,
                 ).eval()
+        except ImportError as error:
+            raise ModelUnavailable("Install the local OpenCLIP dependencies first.") from error
         finally:
             torch_model.PRETRAINED = original
+
+    def set_prompt(self, prompt):
+        import torch
+
+        with torch.no_grad():
+            self.model.setup(class_name=prompt or "product")
 
     def predict(self, image):
         import numpy as np
@@ -103,13 +111,15 @@ def label_matches(label, prompt):
 
 class SSDLite:
     def __init__(self, directory):
-        import torch
-        from torchvision.models.detection import (
-            SSDLite320_MobileNet_V3_Large_Weights, ssdlite320_mobilenet_v3_large,
-        )
-
         path = directory / "ssdlite.pth"
         digest = checkpoint_digest(path, SSDLITE_SHA256)
+        try:
+            import torch
+            from torchvision.models.detection import (
+                SSDLite320_MobileNet_V3_Large_Weights, ssdlite320_mobilenet_v3_large,
+            )
+        except ImportError as error:
+            raise ModelUnavailable("Install the local TorchVision detection dependencies.") from error
         torch.set_num_threads(min(torch.get_num_threads(), 4))
         weights = SSDLite320_MobileNet_V3_Large_Weights.COCO_V1
         self.transform = weights.transforms()
@@ -141,6 +151,9 @@ class SSDLite:
 class GroundingDino:
     def __init__(self, directory):
         import json
+        import torch
+
+        torch.set_num_threads(min(torch.get_num_threads(), 4))
 
         folder = directory / "grounding-dino-tiny"
         try:
@@ -154,18 +167,26 @@ class GroundingDino:
                 raise ValueError("Invalid checkpoint revision")
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise ModelUnavailable("Grounding DINO Tiny is not installed in the local cache.") from error
-        self.version = f"IDEA-Research/grounding-dino-tiny:{revision}"
+        source = metadata.get("source", "IDEA-Research/grounding-dino-tiny")
+        self.version = f"{source[:150]}:{revision}"
         self.processor = AutoProcessor.from_pretrained(folder, local_files_only=True, trust_remote_code=False)
-        self.model = AutoModelForZeroShotObjectDetection.from_pretrained(
+        model, diagnostics = AutoModelForZeroShotObjectDetection.from_pretrained(
             folder, local_files_only=True, trust_remote_code=False, use_safetensors=True,
-        ).eval()
+            output_loading_info=True,
+        )
+        if any(diagnostics[key] for key in ("missing_keys", "mismatched_keys", "error_msgs")):
+            raise ModelUnavailable("Grounding DINO weights did not fully initialize the model.")
+        self.model = model.eval()
 
     def detect(self, image, prompt):
         import torch
 
         if not prompt.strip():
             raise ModelUnavailable("Grounding DINO needs a specific object description.")
-        inputs = self.processor(images=image, text=prompt.lower().rstrip(".") + ".", return_tensors="pt")
+        inputs = self.processor(
+            images=image, text=prompt.lower().rstrip(".") + ".", return_tensors="pt",
+            size={"shortest_edge": 640, "longest_edge": 960},
+        )
         with torch.inference_mode():
             outputs = self.model(**inputs)
         result = self.processor.post_process_grounded_object_detection(

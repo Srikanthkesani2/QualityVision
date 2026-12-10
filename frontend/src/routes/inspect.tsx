@@ -30,6 +30,9 @@ function Lab() {
   const batches = useBatches();
   const received = batches.data?.filter((b) => b.can_inspect) ?? [];
   const [engine, setEngine] = useState<"specialized" | "general">(search.general ? "general" : "specialized");
+  useEffect(() => {
+    if (search.general) setEngine("general");
+  }, [search.general]);
   const [mode, setMode] = useState<InspectionMode>("single");
   const [batchId, setBatchId] = useState<number | null>(search.batch ?? null);
   const selectedBatch = received.find((b) => b.id === batchId);
@@ -109,7 +112,7 @@ function Lab() {
 
   return (
     <div className="relative">
-      <div className="tech-grid pointer-events-none absolute -inset-x-8 -top-8 h-72 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <div className="tech-grid pointer-events-none absolute -inset-x-4 -top-8 h-72 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <header className="relative mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end">
         <div>
           <div className="label-mono mb-3"><span className="text-primary">05</span> · Inspection Studio</div>
@@ -129,7 +132,7 @@ function Lab() {
           <option value="general">General · Experimental WinCLIP</option>
         </select>
       </label>
-      {engine === "general" ? <GeneralInspection initialBatch={search.batch} initialRun={search.general} /> : <>
+      {engine === "general" ? <GeneralInspection key={search.general ?? "new"} initialBatch={search.batch} initialRun={search.general} /> : <>
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Received batch
           <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={batchId ?? ""} disabled={pending} onChange={(e) => {
