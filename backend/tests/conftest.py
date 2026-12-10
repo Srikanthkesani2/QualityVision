@@ -1,4 +1,6 @@
+import json
 import pytest
+from pathlib import Path
 
 from backend.app import create_app
 from backend.extensions import db
@@ -16,10 +18,23 @@ def app(tmp_path, monkeypatch):
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{database}",
         "UPLOAD_FOLDER": tmp_path / "uploads",
         "HEATMAP_FOLDER": tmp_path / "heatmaps",
+        "MODEL_FOLDER": tmp_path / "models",
+        "REFERENCE_FOLDER": tmp_path / "reference",
+        "EVALUATION_FOLDER": tmp_path / "evaluation",
     })
 
 
     from backend.models import Product, ModelProfile
+
+    model_dir = Path(app.config["MODEL_FOLDER"])
+    checkpoint = model_dir / "test-placeholder.pt"
+    checkpoint.write_bytes(b"test fixture for artifact availability checks")
+    calibration = model_dir / "threshold.json"
+    calibration.write_text(json.dumps({
+        "model_version": "patchcore-bottle-v1",
+        "threshold": 1.0,
+        "pixel_reference": 2.0,
+    }))
 
     with app.app_context():
 
@@ -36,8 +51,8 @@ def app(tmp_path, monkeypatch):
         db.session.add(ModelProfile(
             product_id=product.id,
             model_version="patchcore-bottle-v1",
-            checkpoint_path="artifacts/models/patchcore_bottle_v1.pt",
-            calibration_path="artifacts/models/threshold.json",
+            checkpoint_path=str(checkpoint),
+            calibration_path=str(calibration),
             evaluation_path="artifacts/evaluation/metrics.json",
             status="Ready",
         ))

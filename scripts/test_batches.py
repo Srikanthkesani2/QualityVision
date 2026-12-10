@@ -1,11 +1,12 @@
 
 import json
+import os
 
 from datetime import date
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-BASE = "http://127.0.0.1:8000/api"
+BASE = os.environ.get("QV_BATCH_TEST_API", "http://127.0.0.1:5000/api").rstrip("/")
 
 
 def api(method, path, data=None):
@@ -67,7 +68,7 @@ batch_id = batch["id"]
 path = f"/batches/{batch_id}/status"
 
 status, result = api(
-    "PATCH", path, {"delivery_status": "Received"}
+    "PATCH", path, {"delivery_status": "Received", "actual_quantity": 1000}
 )
 check(status == 409, "Invalid transition blocked")
 
@@ -80,14 +81,14 @@ check(
 )
 
 status, result = api(
-    "PATCH", path, {"delivery_status": "Received"}
+    "PATCH", path, {"delivery_status": "Received", "actual_quantity": 1000}
 )
 check(
     status == 200 and result["delivery_status"] == "Received",
     "Received status working",
 )
 
-check(result["can_inspect"] is True, "Inspection enabled")
+check(result["can_inspect"] == result["model_ready"], "Inspection eligibility reflects model availability")
 check(result["received_at"] is not None, "Receipt timestamp recorded")
 
 status, result = api(

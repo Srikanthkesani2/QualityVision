@@ -1,6 +1,8 @@
 from datetime import date
 from pathlib import Path
 import io
+import shutil
+import pytest
 
 from PIL import Image
 
@@ -32,7 +34,7 @@ def receive_batch(client, batch_id):
     for status in ["In transit", "Received"]:
         response = client.patch(
             f"/api/batches/{batch_id}/status",
-            json={"delivery_status": status},
+            json={"delivery_status": status, **({"actual_quantity": 100} if status == "Received" else {})},
         )
         assert response.status_code == 200
 
@@ -156,7 +158,14 @@ def test_real_ai_inspection_workflow(client, app):
     folder = root / "data/dataset/bottle/test/broken_large"
     samples = sorted(folder.glob("*.png"))
 
-    assert samples, "Bottle test dataset is missing"
+    source = root / "artifacts/models"
+    checkpoint = source / "patchcore_bottle_v1.pt"
+    calibration = source / "threshold.json"
+    if not samples or not checkpoint.is_file() or not calibration.is_file():
+        pytest.skip("Requires the real Bottle dataset, checkpoint and calibration")
+    target = Path(app.config["MODEL_FOLDER"])
+    shutil.copy2(checkpoint, target / "test-placeholder.pt")
+    shutil.copy2(calibration, target / "threshold.json")
 
     with samples[0].open("rb") as image:
         response = client.post(

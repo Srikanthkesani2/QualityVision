@@ -1,45 +1,7 @@
-# QualityVision - Project State
+# QualityVision project state
 
-## Current Phase
-Phase 0 - Environment setup
+The 2.0 sprint integrates product-specific models, persistent inspection sessions for all four modes, QR delivery traceability, review and observation reports, local custom training, and verified archives. Dependencies and application services are local. The frontend production build runs on Node.
 
-## Verified Environment
-- MacBook Air M1
-- ARM64 native Python
-- RAM: 8 GB
-- Available storage: 19 GiB at initial check
-- Python: 3.12.16
-- Pip: 26.3
-- Git: 2.39.5
-- Node.js: 25.9.0
-- npm: 11.12.1
+The [verification report](docs/TESTING.md) records the tested workflows and the original Bottle regression skipped because its dataset and artifacts were unavailable. The original Bottle, Screw and Tile assets remain separately supplied. The synthetic custom model verifies software behavior without measuring manufacturing accuracy.
 
-## Architecture
-- Frontend: React, Vite, Tailwind
-- Backend: Flask
-- Database: SQLite
-- AI: Anomalib PatchCore
-- Backbone: ResNet-18
-- Dataset: MVTec AD Bottle
-- Initial compute: CPU
-- Deployment: Local and offline
-- Additional budget: INR 0
-
-## Completed
-- Environment verification
-- Python virtual environment
-- AI dependency dry run
-
-## Pending Verification
-- Git and folder initialization
-- AI dependency installation
-- PatchCore runtime test
-- Dataset preparation
-
-## Known Constraints
-- Limited RAM and storage
-- Node.js is a non-LTS version
-- AI runtime compatibility not yet tested
-
-## Next Step
-Install and verify AI dependencies.
+The [installation guide](docs/INSTALLATION.md) documents offline startup, model registration and recovery. The [operator guide](docs/USER_GUIDE.md) describes capture conditions, receipt and inspection workflows, and known tracking limitations.
