@@ -201,3 +201,104 @@ class Inspection(db.Model):
             name="valid_manual_decision",
         ),
     )
+
+
+class Product(db.Model):
+
+    __tablename__ = "products"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    sku = db.Column(
+        db.String(50), unique=True, nullable=False
+    )
+
+    name = db.Column(
+        db.String(150), nullable=False
+    )
+
+    category = db.Column(
+        db.String(50), nullable=False
+    )
+
+    description = db.Column(db.Text)
+
+    reference_image = db.Column(db.String(300))
+
+    status = db.Column(
+        db.String(20),
+        default="Active",
+        nullable=False,
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    model_profiles = db.relationship(
+        "ModelProfile",
+        backref="product",
+        lazy=True,
+    )
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "status IN ('Active', 'Inactive')",
+            name="valid_product_status",
+        ),
+    )
+
+
+class ModelProfile(db.Model):
+
+    __tablename__ = "model_profiles"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    product_id = db.Column(
+        db.Integer,
+        db.ForeignKey("products.id"),
+        nullable=False,
+    )
+
+    model_version = db.Column(
+        db.String(100), nullable=False
+    )
+
+    checkpoint_path = db.Column(
+        db.String(300), nullable=False
+    )
+
+    calibration_path = db.Column(
+        db.String(300), nullable=False
+    )
+
+    evaluation_path = db.Column(db.String(300))
+
+    capture_guidelines = db.Column(db.Text)
+
+    status = db.Column(
+        db.String(20),
+        default="Not ready",
+        nullable=False,
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "product_id",
+            "model_version",
+            name="unique_product_model_version",
+        ),
+        db.CheckConstraint(
+            "status IN ('Not ready', 'Ready', 'Retired')",
+            name="valid_model_profile_status",
+        ),
+    )
