@@ -24,7 +24,7 @@ HF_HUB_OFFLINE=1 QV_TEST_WEIGHTS=/absolute/path/resnet18-f37072fd.pth \
 cd frontend
 npm test
 ./node_modules/.bin/tsc --noEmit
-VITE_API_BASE_URL=http://127.0.0.1:5000 npm run build
+npm run build
 ```
 
 To repeat the browser smoke test, install `playwright-core` in a temporary npm prefix and use a local Chromium executable. From the repository root start the isolated API fixture with a new empty directory:
@@ -35,9 +35,10 @@ export QV_TEST_WEIGHTS=/absolute/path/resnet18-f37072fd.pth
 HF_HUB_OFFLINE=1 .venv/bin/python -m scripts.browser_fixture
 ```
 
-In another terminal, from `frontend` after building:
+The isolated browser fixture uses port `5000`. In another terminal, from `frontend`, build for that fixture and start the output:
 
 ```bash
+VITE_API_BASE_URL=http://127.0.0.1:5000 npm run build
 HOST=127.0.0.1 PORT=5173 node .output/server/index.mjs
 ```
 
@@ -51,3 +52,7 @@ node scripts/browser_smoke.cjs
 ```
 
 The smoke script checks the fixture identity before issuing any writes.
+
+## Final delivery checks
+
+The backup-first migration was executed against a disposable copy of the available workspace SQLite database. It preserved existing suppliers, products, model profiles, batches and inspection records. All three built-in checkpoint locations, matching calibration versions, and legacy relative registry paths were exercised with synthetic checkpoint fixtures. Each fixture loaded on the CPU and produced a valid PNG heatmap. Native installation was not executed on Apple Silicon. PyPI release tags were checked for the locked dependencies on macOS 15 with native CPython 3.12, including the FrEIA source distribution.

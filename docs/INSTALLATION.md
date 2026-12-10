@@ -4,7 +4,7 @@ Use a local Git checkout, Python 3.12, a Node version supported by Vite (22.12+ 
 
 ## CPU inference and training dependencies
 
-On Apple Silicon, from the repository root:
+On Apple Silicon with macOS 15 or newer, from the repository root:
 
 ```bash
 .venv/bin/python -m pip install -r backend/requirements-ai-lock.txt -r backend/requirements-web.txt
@@ -54,3 +54,30 @@ Stop Flask, wait for active training to finish, then use the commands below from
 ```
 
 The archive contains the SQLite database, uploaded images and prepared observations, heatmaps, model files, evaluation results, reference images and local training logs. Restore validates the manifest, file checksums, paths and SQLite integrity before touching live files. It makes a pre-restore backup and replaces the managed storage trees with their archive contents. Save external copies of archives that contain confidential data. Checksums detect accidental corruption and are not signatures.
+
+## Upgrade an existing Apple Silicon installation
+
+Stop the local Flask process and any training job. Review `git status --short` before changing branches. Preserve local edits on your own branch, and stage only the files you intend to keep in Git. The delivery installer runs from a clean checkout and does not switch, stash, or reset Git branches.
+
+From the integrated checkout, use macOS 15 or newer, native Apple Silicon Python 3.12, Node 22.12+ or 24, and Bun:
+
+```bash
+python3.12 -m scripts.install_migrate_local
+```
+
+The script verifies a backup before installing dependencies or migrating an existing database. It creates `.venv-qualityvision-v2` alongside your current virtual environment, runs backend and frontend checks, and rehearses the migration on a copy of the backup. For each available built-in checkpoint and calibration pair it runs CPU inference and checks the resulting heatmap. It reports absent pairs and stops before live migration if an installed pair fails validation. Model and calibration files stay at their existing paths. For a rehearsal using an already prepared environment run `.venv-qualityvision-v2/bin/python -m scripts.install_migrate_local --verify-only`.
+
+Start the upgraded API from the project root:
+
+```bash
+HF_HUB_OFFLINE=1 .venv-qualityvision-v2/bin/python -m backend.app
+```
+
+In a second terminal from the same project root:
+
+```bash
+cd frontend
+VITE_API_BASE_URL=http://127.0.0.1:8000 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open `http://127.0.0.1:5173`. The local API defaults to `127.0.0.1:8000`, as does the frontend's example configuration. The isolated Cloud browser fixture uses port `5000` because Cloud reserves `8000`.

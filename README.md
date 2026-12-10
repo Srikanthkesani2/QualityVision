@@ -24,14 +24,14 @@ bun install --frozen-lockfile
 In one terminal from the repository root:
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -m flask --app backend.app run --host 127.0.0.1 --port 5000
+HF_HUB_OFFLINE=1 .venv/bin/python -m flask --app backend.app run --host 127.0.0.1 --port 8000
 ```
 
 In another terminal from the repository root:
 
 ```bash
 cd frontend
-VITE_API_BASE_URL=http://127.0.0.1:5000 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+VITE_API_BASE_URL=http://127.0.0.1:8000 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 Open `http://127.0.0.1:5173`. The web workflows work with the web dependencies. Follow the installation guide to add the CPU AI dependencies, install product checkpoints and cache the official ResNet-18 weights for initial or offline training.

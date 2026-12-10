@@ -6,7 +6,7 @@ from datetime import date
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-BASE = os.environ.get("QV_BATCH_TEST_API", "http://127.0.0.1:5000/api").rstrip("/")
+BASE = os.environ.get("QV_BATCH_TEST_API", "http://127.0.0.1:8000/api").rstrip("/")
 
 
 def api(method, path, data=None):

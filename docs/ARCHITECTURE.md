@@ -45,7 +45,7 @@ generated heatmaps and model artifacts.
 
 | Service | Port |
 |---------|------|
-| Flask Backend | 5000 with the documented startup command |
+| Flask Backend | 8000 (local default) |
 | Vite Frontend | 5173 |
 
 ## Data Flow

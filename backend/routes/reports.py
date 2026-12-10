@@ -35,6 +35,7 @@ def batch_report(batch_id):
         Inspection.created_at.desc()
     ).all()
 
+    flagged = sum(i.ai_status == "Needs review" for i in inspections)
     return jsonify({
         "batch": serialize_batch(batch),
         "summary": {
@@ -51,10 +52,8 @@ def batch_report(batch_id):
                 i.manual_decision == "Pending"
                 for i in inspections
             ),
-            "ai_flagged": sum(
-                i.ai_status == "Needs review"
-                for i in inspections
-            ),
+            "ai_flagged": flagged,
+            "needs_review": flagged,
         },
         "sessions": [session_summary(row) for row in InspectionSession.query.filter_by(batch_id=batch_id).all()],
         "inspections": [
