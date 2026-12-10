@@ -190,8 +190,11 @@ def create_app(test_config=None):
 
 
 if __name__ == "__main__":
+    from .general_inspection import start_worker
 
     app = create_app()
+    with app.app_context():
+        start_worker()
 
     app.run(
         host="127.0.0.1",

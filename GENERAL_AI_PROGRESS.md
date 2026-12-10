@@ -32,3 +32,11 @@ OpenCLIP and TorchVision weights were downloaded from their official release URL
 | Existing real Bottle, Screw and Tile assets | Unavailable in Cloud. v2 regression exercises isolated and synthetic checkpoints. |
 
 General mode remains experimental. Categories or scores cannot imply a passed industrial validation gate. Operators can rerun the same benchmark on a private annotated manifest. See the [validation guide](docs/GENERAL_INSPECTION.md).
+
+## Release verification
+
+- Backend pytest finished with 30 passed and one skipped. The skip requires the original Bottle benchmark dataset, calibration, and checkpoint. The run included the existing genuine synthetic custom PatchCore training and inference test.
+- Frontend Vitest finished with 23 passed. TypeScript and the standalone frontend production build passed.
+- Live general API checks scored a single image and a valid bulk image with WinCLIP, preserved an invalid bulk input as unsupported, and passed an original JPEG through Grounding DINO localization and WinCLIP crop scoring with projected evidence.
+- Production Chromium completed a sampled video after navigating away from the submitting screen. It loaded the persisted evidence on mobile, saved a distinct human review, and downloaded a JSON report. The existing production v2 browser test also passed product registration, synthetic local CPU training, QR and receipt, all four specialized modes, review, CSV and printable reports.
+- SQLite integrity and foreign-key checks passed on the isolated browser database. The normal backend entry point starts the worker before opening the configured loopback port.
