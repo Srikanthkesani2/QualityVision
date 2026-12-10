@@ -30,3 +30,19 @@ The API returns JSON unless the route serves an image or CSV. Errors include an 
 | GET `/api/system/model?product=bottle` | Built-in model artifact and evaluation metadata |
 | GET `/api/system/samples?product=bottle` | Available local samples for the selected built-in category |
 | GET `/api/dashboard` | Operational and observation summary |
+
+## Experimental general inspection
+
+Send `inspection_mode=general` to `POST /api/inspection-sessions`. Omitting this field continues to select Specialized. General accepts the existing media fields, optional received `batch_id`, `object_description`, up to four multipart `references`, and `detector` (`ssdlite` or `grounding_dino`). It also accepts explicit fixed grid dimensions for group and video, and video `fps` between 0.25 and 2. A queued run returns HTTP 202 with separately scoped General IDs.
+
+| Method and route under `/api/inspection-sessions/general` | Result |
+| --- | --- |
+| GET `/` | Recent general session summaries. Optional `batch_id` filter. |
+| GET `/{id}` | Progress, ordered frames, object observations, evidence, provenance and review. |
+| POST `/{id}/cancel` | Request cancellation after the current atomic operation. |
+| POST `/{id}/resume` | Requeue a stopped or failed run. Previously saved work is retained. |
+| PATCH `/{id}/observations/{item_id}` | Save a separate human `manual_decision` and `notes`. |
+| GET `/{id}/evidence/{filename}` | Serve only evidence registered to the run. |
+| GET `/{id}/report.json` | Download database-backed general results and evidence links. |
+
+General rows are stored in new SQLite tables. Existing inspection IDs, historical results, checkpoint files and specialized endpoints are preserved. General counts are separate in the batch report. See the [experimental workflow and benchmark](GENERAL_INSPECTION.md).

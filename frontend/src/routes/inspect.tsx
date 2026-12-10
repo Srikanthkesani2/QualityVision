@@ -1,3 +1,4 @@
+import { GeneralInspection } from "@/components/qv/GeneralInspection";
 import { InspectionStudio } from "@/components/qv/InspectionStudio";
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -13,8 +14,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/inspect")({
-  validateSearch: (s: Record<string, unknown>): { batch?: number } => (Number(s["batch"]) > 0 ? { batch: Number(s["batch"]) } : {}),
-  head: pageHead("Inspection Studio", "Inspect product images and recorded video with local PatchCore."),
+  validateSearch: (s: Record<string, unknown>): { batch?: number; general?: number } => ({
+    ...(Number(s["batch"]) > 0 ? { batch: Number(s["batch"]) } : {}),
+    ...(Number(s["general"]) > 0 ? { general: Number(s["general"]) } : {}),
+  }),
+  head: pageHead("Inspection Studio", "Inspect product images and recorded video with local models."),
   component: Lab,
 });
 
@@ -25,6 +29,10 @@ function Lab() {
   const search = Route.useSearch();
   const batches = useBatches();
   const received = batches.data?.filter((b) => b.can_inspect) ?? [];
+  const [engine, setEngine] = useState<"specialized" | "general">(search.general ? "general" : "specialized");
+  useEffect(() => {
+    if (search.general) setEngine("general");
+  }, [search.general]);
   const [mode, setMode] = useState<InspectionMode>("single");
   const [batchId, setBatchId] = useState<number | null>(search.batch ?? null);
   const selectedBatch = received.find((b) => b.id === batchId);
@@ -104,18 +112,27 @@ function Lab() {
 
   return (
     <div className="relative">
-      <div className="tech-grid pointer-events-none absolute -inset-x-8 -top-8 h-72 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <div className="tech-grid pointer-events-none absolute -inset-x-4 -top-8 h-72 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <header className="relative mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end">
         <div>
           <div className="label-mono mb-3"><span className="text-primary">05</span> · Inspection Studio</div>
           <h1 className="font-display text-5xl font-medium leading-[0.95] md:text-6xl">Inspect.<br /><span className="text-cyan">Measure.</span> Decide.</h1>
         </div>
         <Notice>
-          {selectedBatch
+          {engine === "general" ? "Experimental model scores require independent real-world validation. Review the visible evidence before making a quality decision." : selectedBatch
             ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `Use ${category} images captured under conditions comparable to the model’s reference data.` : "Use the registered product model and its capture guidelines."} Performance on unrelated products or capture conditions is not established. Human review is required.</>
             : "Select a received batch to use its product-specific PatchCore model. Bottle, Screw and Tile can use separate local models. Human review is required."}
         </Notice>
       </header>
+      <label className="mb-4 block max-w-sm text-sm">Inspection engine
+        <select className="mt-1 h-10 w-full border border-input bg-background px-3"
+          value={engine} disabled={pending}
+          onChange={(event) => setEngine(event.target.value as "specialized" | "general")}>
+          <option value="specialized">Specialized · PatchCore</option>
+          <option value="general">General · Experimental WinCLIP</option>
+        </select>
+      </label>
+      {engine === "general" ? <GeneralInspection key={search.general ?? "new"} initialBatch={search.batch} initialRun={search.general} /> : <>
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Received batch
           <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={batchId ?? ""} disabled={pending} onChange={(e) => {
@@ -263,6 +280,7 @@ function Lab() {
         </Panel>
       </div>
       )}
+      </>}
     </div>
   );
 }

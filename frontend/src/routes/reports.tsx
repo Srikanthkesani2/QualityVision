@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
@@ -116,6 +116,13 @@ function Reports() {
           {r.data.sessions.length > 0 && <section>
             <h3 className="font-display text-lg">Inspection sessions</h3>
             <ul>{r.data.sessions.map(session => <li key={session.id}>#{session.id} · {session.mode} · {session.succeeded} successful / {session.failed} failed / {session.total} total · {session.model_version}</li>)}</ul>
+          </section>}
+          {!!r.data.general_sessions?.length && <section>
+            <h3 className="font-display text-lg">Experimental general inspections</h3>
+            <ul>{r.data.general_sessions.map(session => <li key={session.id}>
+              <Link className="text-primary underline" to="/inspect" search={{ general: session.id }}>General #{session.id}</Link>
+              {" · "}{session.status} · {session.uncertain} uncertain · {session.unsupported} unsupported · {session.human_confirmed_defects} human confirmed defects
+            </li>)}</ul>
           </section>}
           {!r.data.inspections.length ? <EmptyState title="No inspections for this batch" /> : (
             <div className={tableWrap}>

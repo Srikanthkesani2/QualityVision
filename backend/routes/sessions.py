@@ -24,6 +24,7 @@ def summary(session):
         "id": session.id,
         "batch_id": session.batch_id,
         "mode": session.mode,
+        "inspection_mode": "specialized",
         "model_version": session.profile.model_version,
         "created_at": session.created_at.isoformat(),
         "total": len(session.items),
@@ -60,6 +61,12 @@ def add_item(session, image, label, paths, timestamp=None, track=None):
 
 @sessions_bp.post("")
 def create():
+    inspection_mode = request.form.get("inspection_mode", "specialized")
+    if inspection_mode == "general":
+        from .general_sessions import create_general
+        return create_general()
+    if inspection_mode != "specialized":
+        return jsonify(error="Invalid inspection mode"), 400
     mode = request.form.get("mode")
     files = request.files.getlist("files")
     batch = db.session.get(Batch, request.form.get("batch_id", type=int))

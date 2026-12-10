@@ -5,8 +5,9 @@ import io
 from flask import Blueprint, jsonify, Response
 
 from ..extensions import db
-from ..models import Batch, DeliveryEvent, Inspection, InspectionSession, Product, Supplier
+from ..models import Batch, DeliveryEvent, GeneralSession, Inspection, InspectionSession, Product, Supplier
 from .sessions import summary as session_summary
+from .general_sessions import summary as general_summary
 from .inspections import serialize
 from .batches import serialize as serialize_batch
 
@@ -55,6 +56,7 @@ def batch_report(batch_id):
             "ai_flagged": flagged,
             "needs_review": flagged,
         },
+        "general_sessions": [general_summary(row) for row in GeneralSession.query.filter_by(batch_id=batch_id).all()],
         "sessions": [session_summary(row) for row in InspectionSession.query.filter_by(batch_id=batch_id).all()],
         "inspections": [
             serialize(i) for i in inspections

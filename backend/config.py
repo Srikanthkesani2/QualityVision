@@ -25,6 +25,8 @@ class Config:
 
     HEATMAP_FOLDER = ROOT / "storage" / "heatmaps"
 
+    GENERAL_MODEL_FOLDER = Path(os.environ.get("QV_GENERAL_MODELS", ROOT / "artifacts" / "models" / "general"))
+
     MODEL_FOLDER = ROOT / "artifacts" / "models"
 
     EVALUATION_FOLDER = ROOT / "artifacts" / "evaluation"

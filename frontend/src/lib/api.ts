@@ -1,3 +1,4 @@
+import type { GeneralObservation, GeneralSession, GeneralSummary } from "./general-api";
 import { key } from "./rules";
 // Centralized typed client for the local QualityVision Flask backend.
 export const API_BASE: string = (
@@ -142,6 +143,7 @@ export interface BatchReport {
   inspections: Inspection[];
   disclaimer: string;
   sessions: SessionSummary[];
+  general_sessions?: GeneralSummary[];
 }
 export interface ModelInfo {
   model_name: string | null;
@@ -278,6 +280,19 @@ export const api = {
   },
   sessions: (batch_id: number) => request<SessionSummary[]>(`/api/inspection-sessions${qs({batch_id})}`),
   session: (id: number) => request<InspectionRun>(`/api/inspection-sessions/${id}`),
+  generalHistory: (batch_id?: number) =>
+    request<GeneralSummary[]>(`/api/inspection-sessions/general${qs({ batch_id })}`),
+  generalSession: (id: number) =>
+    request<GeneralSession>(`/api/inspection-sessions/general/${id}`),
+  startGeneralSession: (body: FormData) =>
+    request<GeneralSession>("/api/inspection-sessions", { method: "POST", body }),
+  controlGeneralSession: (id: number, action: "cancel" | "resume") =>
+    request<GeneralSession>(`/api/inspection-sessions/general/${id}/${action}`, { method: "POST" }),
+  reviewGeneral: (session: number, item: number, manual_decision: string, notes: string) =>
+    request<GeneralObservation>(
+      `/api/inspection-sessions/general/${session}/observations/${item}`,
+      json("PATCH", { manual_decision, notes }),
+    ),
   startSession: (batchId: number, mode: InspectionMode, files: File[], grid?: [number, number]) => {
     const body = new FormData();
     body.append("batch_id", String(batchId));
