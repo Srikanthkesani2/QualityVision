@@ -5,7 +5,8 @@ import io
 from flask import Blueprint, jsonify, Response
 
 from ..extensions import db
-from ..models import Batch, Inspection
+from ..models import Batch, DeliveryEvent, Inspection, InspectionSession, Product, Supplier
+from .sessions import summary as session_summary
 from .inspections import serialize
 from .batches import serialize as serialize_batch
 
@@ -50,11 +51,12 @@ def batch_report(batch_id):
                 i.manual_decision == "Pending"
                 for i in inspections
             ),
-            "needs_review": sum(
+            "ai_flagged": sum(
                 i.ai_status == "Needs review"
                 for i in inspections
             ),
         },
+        "sessions": [session_summary(row) for row in InspectionSession.query.filter_by(batch_id=batch_id).all()],
         "inspections": [
             serialize(i) for i in inspections
         ],
@@ -102,9 +104,15 @@ def export_inspections():
         "Model Version",
         "Processing Time (ms)",
         "Created At",
+        "Session ID",
+        "Video Timestamp (ms)",
+        "Video Track",
     ])
 
+    from ..models import SessionItem
+    observations = {row.inspection_id: row for row in SessionItem.query.filter(SessionItem.inspection_id.is_not(None))}
     for item in items:
+        observation = observations.get(item.id)
 
         writer.writerow([
             safe_csv(value)
@@ -121,6 +129,9 @@ def export_inspections():
                 item.model_version,
                 item.processing_time_ms,
                 item.created_at.isoformat(),
+                observation.session_id if observation else None,
+                observation.timestamp_ms if observation else None,
+                observation.track_id if observation else None,
             ]
         ])
 
@@ -133,4 +144,50 @@ def export_inspections():
                 "filename=qualityvision_inspections.csv"
             )
         },
+    )
+
+
+@reports_bp.get("/analytics")
+def analytics():
+    from sqlalchemy import case, func
+
+    def inspection_counts():
+        return (
+            func.count(Inspection.id).label("observations"),
+            func.sum(case((Inspection.ai_status == "Needs review", 1), else_=0)).label("ai_flagged"),
+            func.sum(case((Inspection.manual_decision == "Accepted", 1), else_=0)).label("accepted"),
+            func.sum(case((Inspection.manual_decision == "Rejected", 1), else_=0)).label("rejected"),
+            func.sum(case((Inspection.manual_decision == "Pending", 1), else_=0)).label("pending"),
+        )
+
+    supplier_observations = db.session.query(Batch.supplier_id, *inspection_counts()).outerjoin(
+        Inspection, Inspection.batch_id == Batch.id,
+    ).group_by(Batch.supplier_id).subquery()
+    delivery = db.session.query(
+        Batch.supplier_id,
+        func.count(Batch.id).label("batches"),
+        func.sum(case((Batch.delivery_status == "Received", 1), else_=0)).label("received_batches"),
+        func.count(DeliveryEvent.actual_quantity).label("measured_receipts"),
+        func.sum(case((Batch.quantity > DeliveryEvent.actual_quantity, Batch.quantity - DeliveryEvent.actual_quantity), else_=0)).label("shortage"),
+        func.sum(case((Batch.quantity < DeliveryEvent.actual_quantity, DeliveryEvent.actual_quantity - Batch.quantity), else_=0)).label("excess"),
+    ).outerjoin(
+        DeliveryEvent, (DeliveryEvent.batch_id == Batch.id) & (DeliveryEvent.stage == "Received"),
+    ).group_by(Batch.supplier_id).subquery()
+    supplier_columns = [getattr(table.c, key) for table in (delivery, supplier_observations)
+                        for key in table.c.keys() if key != "supplier_id"]
+    suppliers = db.session.query(
+        Supplier.id, Supplier.name, *(func.coalesce(col, 0).label(col.name) for col in supplier_columns),
+    ).outerjoin(delivery, Supplier.id == delivery.c.supplier_id).outerjoin(
+        supplier_observations, Supplier.id == supplier_observations.c.supplier_id,
+    ).order_by(Supplier.name)
+    product_label = func.coalesce(Product.name, Batch.product_name)
+    day = func.date(Inspection.created_at)
+    trends = db.session.query(
+        Batch.product_id, product_label.label("product"), day.label("date"), *inspection_counts(),
+    ).select_from(Inspection).join(Batch).outerjoin(Product).group_by(
+        Batch.product_id, product_label, day,
+    ).order_by(day.desc(), product_label).limit(500)
+    return jsonify(
+        suppliers=[dict(row._mapping) for row in suppliers],
+        product_trends=[dict(row._mapping) for row in trends],
     )

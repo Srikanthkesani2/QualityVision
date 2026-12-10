@@ -116,8 +116,8 @@ function Overview() {
         ["Active suppliers", num(d.active_suppliers)],
         ["Total batches", num(d.total_batches)],
         ["Inspections", num(d.total_inspections)],
-        ["AI anomaly rate", pct(d.anomaly_rate)],
-        ["Manual acceptance", pct(d.acceptance_rate)],
+        ["AI-flagged observations", pct(d.anomaly_rate)],
+        ["Acceptance among reviewed observations", pct(d.acceptance_rate)],
         ["Avg processing", ms(d.average_processing_time_ms)],
       ]
     : [];

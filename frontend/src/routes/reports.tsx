@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ function Reports() {
   const batches = useBatches();
   const id = search.batch ?? null;
   const r = useReport(id);
+  const analytics = useQuery({queryKey: ["analytics"], queryFn: api.analytics});
   const [dl, setDl] = useState(false);
 
   const csv = async () => {
@@ -68,6 +70,26 @@ function Reports() {
           {batches.data?.map((b) => <option key={b.id} value={b.id}>{b.batch_code} — {b.product_name}</option>)}
         </select>
       </div>
+      {id === null && <div className="mb-6 space-y-6">
+        <h2 className="font-display text-2xl">Supplier performance and product trends</h2>
+        <Notice>These are observation and review counts. Multiple observations can depict the same physical product.</Notice>
+        {analytics.isPending ? <Rows /> : analytics.isError ? <ErrorState error={analytics.error} retry={() => analytics.refetch()} /> : <>
+          {analytics.data.suppliers.length ? <div className={tableWrap}><table className="w-full">
+            <caption className="pb-2 text-left">Supplier delivery and observation summary</caption>
+            <thead><tr>{["Supplier", "Batches", "Received", "Measured receipts", "Shortage", "Excess", "Observations", "AI flagged", "Accepted", "Rejected", "Pending"].map(label => <th key={label} className={th}>{label}</th>)}</tr></thead>
+            <tbody>{analytics.data.suppliers.map(supplier => <tr key={supplier.id}>
+              {[supplier.name, supplier.batches, supplier.received_batches, supplier.measured_receipts, supplier.shortage, supplier.excess, supplier.observations, supplier.ai_flagged, supplier.accepted, supplier.rejected, supplier.pending].map((value, index) => <td key={index} className={td}>{value}</td>)}
+            </tr>)}</tbody>
+          </table></div> : <EmptyState title="No supplier activity" />}
+          {analytics.data.product_trends.length ? <div className={tableWrap}><table className="w-full">
+            <caption className="pb-2 text-left">Daily observations by product</caption>
+            <thead><tr>{["Product", "Date (UTC)", "Observations", "AI flagged", "Accepted", "Rejected", "Pending"].map(label => <th key={label} className={th}>{label}</th>)}</tr></thead>
+            <tbody>{analytics.data.product_trends.map(row => <tr key={`${row.product_id}-${row.product}-${row.date}`}>
+              {[row.product, row.date, row.observations, row.ai_flagged, row.accepted, row.rejected, row.pending].map((value, index) => <td key={index} className={td}>{value}</td>)}
+            </tr>)}</tbody>
+          </table></div> : <EmptyState title="No product observations" />}
+        </>}
+      </div>}
       {id === null ? <EmptyState title="Select a batch" body="Choose a batch to build its inspection report." /> : r.isPending ? <Rows /> : r.isError ? <ErrorState error={r.error} retry={() => r.refetch()} /> : (
         <article className="space-y-6">
           <div className="flex items-start justify-between border-b border-border pb-4">
@@ -79,7 +101,7 @@ function Reports() {
             <DeliveryTag value={r.data.batch.delivery_status} />
           </div>
           <dl className="grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
-            {[["Supplier", `${r.data.batch.supplier_name} (${r.data.batch.supplier_code})`], ["Product", r.data.batch.product_name], ["Quantity", String(r.data.batch.quantity)], ["Manufactured", date(r.data.batch.manufacture_date, false)]].map(([k, v]) => (
+            {[["Supplier", `${r.data.batch.supplier_name} (${r.data.batch.supplier_code})`], ["Product", r.data.batch.product_name], ["Expected", String(r.data.batch.expected_quantity)], ["Received", String(r.data.batch.actual_quantity ?? "Unrecorded")], ["Shortage", String(r.data.batch.shortage ?? "Unrecorded")], ["Excess", String(r.data.batch.excess ?? "Unrecorded")], ["Manufactured", date(r.data.batch.manufacture_date, false)]].map(([k, v]) => (
               <div key={k}><dt className="label-mono">{k}</dt><dd className="mt-1">{v}</dd></div>
             ))}
           </dl>
@@ -91,6 +113,10 @@ function Reports() {
               </div>
             ))}
           </div>
+          {r.data.sessions.length > 0 && <section>
+            <h3 className="font-display text-lg">Inspection sessions</h3>
+            <ul>{r.data.sessions.map(session => <li key={session.id}>#{session.id} · {session.mode} · {session.succeeded} successful / {session.failed} failed / {session.total} total · {session.model_version}</li>)}</ul>
+          </section>}
           {!r.data.inspections.length ? <EmptyState title="No inspections for this batch" /> : (
             <div className={tableWrap}>
               <table className="w-full">
