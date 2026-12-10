@@ -20,12 +20,21 @@ HEATMAP_DIR = ROOT / "storage" / "heatmaps"
 
 class InspectionEngine:
 
-    def __init__(self, heatmap_dir=HEATMAP_DIR):
+    def __init__(
+        self,
+        heatmap_dir=HEATMAP_DIR,
+        model_path=None,
+        calibration_path=THRESHOLD_PATH,
+    ):
 
-        self.ai = QualityVisionAI()
+        self.ai = (
+            QualityVisionAI(model_path=model_path)
+            if model_path is not None
+            else QualityVisionAI()
+        )
 
         calibration = json.loads(
-            THRESHOLD_PATH.read_text()
+            Path(calibration_path).read_text()
         )
 
         if (

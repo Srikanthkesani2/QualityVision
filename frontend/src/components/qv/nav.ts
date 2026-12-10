@@ -3,6 +3,7 @@ import { Activity, Boxes, Brain, FileText, Gauge, History, ScanSearch, Settings,
 export const NAV = [
   { to: "/", label: "Overview", icon: Gauge },
   { to: "/suppliers", label: "Suppliers", icon: Users },
+  { to: "/products", label: "Products", icon: Boxes },
   { to: "/batches", label: "Batches", icon: Boxes },
   { to: "/delivery", label: "Delivery tracking", icon: Truck },
   { to: "/inspect", label: "AI inspection", icon: ScanSearch },

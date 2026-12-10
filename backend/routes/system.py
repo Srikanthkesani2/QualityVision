@@ -6,6 +6,7 @@ from flask import (
     Blueprint,
     jsonify,
     current_app,
+    request,
     send_from_directory,
 )
 
@@ -18,20 +19,42 @@ system_bp = Blueprint(
     url_prefix="/api/system",
 )
 
-SAMPLE_ROOT = (
-    ROOT / "data" / "dataset" / "bottle" / "test"
-)
 
-CATEGORIES = {
-    "good": "Normal bottle",
-    "broken_large": "Large damage",
-    "broken_small": "Small damage",
-    "contamination": "Contamination",
+DATASET_ROOT = ROOT / "data" / "dataset"
+
+PRODUCT_CATEGORIES = {
+    "bottle": {
+        "good": "Normal bottle",
+        "broken_large": "Large damage",
+        "broken_small": "Small damage",
+        "contamination": "Contamination",
+    },
+    "screw": {
+        "good": "Normal screw",
+        "manipulated_front": "Front damage",
+        "scratch_head": "Head scratch",
+        "scratch_neck": "Neck scratch",
+        "thread_side": "Side thread damage",
+        "thread_top": "Top thread damage",
+    },
+    "tile": {
+        "good": "Normal tile",
+        "crack": "Crack",
+        "glue_strip": "Glue strip",
+        "gray_stroke": "Gray stroke",
+        "oil": "Oil contamination",
+        "rough": "Rough surface",
+    },
 }
 
 
 @system_bp.get("/model")
 def model_information():
+
+    product = request.args.get("product", "bottle")
+
+    if product not in PRODUCT_CATEGORIES:
+        return jsonify(error="Unsupported product category"), 400
 
     model_folder = Path(
         current_app.config["MODEL_FOLDER"]
@@ -41,8 +64,12 @@ def model_information():
         current_app.config["EVALUATION_FOLDER"]
     )
 
+    if product != "bottle":
+        model_folder /= product
+        evaluation_folder /= product
+
     model_path = (
-        model_folder / "patchcore_bottle_v1.pt"
+        model_folder / f"patchcore_{product}_v1.pt"
     )
 
     calibration_path = (
@@ -81,7 +108,7 @@ def model_information():
         ),
         "backbone": "ResNet-18",
         "framework": "PyTorch / Anomalib",
-        "dataset": "MVTec AD - Bottle",
+        "dataset": f"MVTec AD - {product.title()}",
         "image_size": [224, 224],
         "device": "CPU",
         "execution": "Local",
@@ -105,7 +132,7 @@ def model_information():
         "calibration": calibration,
         "evaluation": metrics,
         "limitations": [
-            "Trained on the MVTec Bottle category.",
+            f"Evaluated on the MVTec AD {product.title()} category.",
             "Performance on unrelated products is not validated.",
             "Anomaly scores are not confidence percentages.",
             "Human review is required for quality decisions.",
@@ -113,59 +140,57 @@ def model_information():
     })
 
 
+
 @system_bp.get("/samples")
 def sample_images():
 
+    product = request.args.get("product", "bottle")
+
+    if product not in PRODUCT_CATEGORIES:
+        return jsonify(error="Unsupported product category"), 400
+
     samples = []
 
-    for category, label in CATEGORIES.items():
+    for category, label in PRODUCT_CATEGORIES[product].items():
 
-        folder = SAMPLE_ROOT / category
+        folder = DATASET_ROOT / product / "test" / category
 
-        if not folder.is_dir():
-            continue
-
-        images = sorted(folder.glob("*.png"))[:5]
-
-        for image in images:
+        for image in sorted(folder.glob("*.png")):
 
             samples.append({
-                "id": f"{category}-{image.stem}",
+                "id": f"{product}-{category}-{image.stem}",
+                "product": product,
                 "category": category,
                 "label": label,
                 "filename": image.name,
                 "image_url": (
                     f"/api/system/samples/"
-                    f"{category}/{image.name}"
+                    f"{product}/{category}/{image.name}"
                 ),
             })
 
     return jsonify(samples)
 
 
-@system_bp.get("/samples/<category>/<filename>")
-def get_sample(category, filename):
+@system_bp.get("/samples/<product>/<category>/<filename>")
+def get_product_sample(product, category, filename):
 
-    if category not in CATEGORIES:
+    if category not in PRODUCT_CATEGORIES.get(product, {}):
+        return jsonify(error="Invalid sample category"), 404
 
-        return jsonify({
-            "error": "Invalid sample category"
-        }), 404
-
-    folder = SAMPLE_ROOT / category
+    folder = DATASET_ROOT / product / "test" / category
 
     allowed = {
-        image.name
-        for image in sorted(folder.glob("*.png"))[:5]
+        image.name for image in folder.glob("*.png")
     }
 
     if filename not in allowed:
+        return jsonify(error="Sample image not found"), 404
 
-        return jsonify({
-            "error": "Sample image not found"
-        }), 404
+    return send_from_directory(folder, filename)
 
-    return send_from_directory(
-        folder,
-        filename,
-    )
+
+@system_bp.get("/samples/<category>/<filename>")
+def get_sample(category, filename):
+
+    return get_product_sample("bottle", category, filename)

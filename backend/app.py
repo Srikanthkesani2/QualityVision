@@ -149,6 +149,9 @@ def create_app(test_config=None):
     from .routes.reports import reports_bp
     from .routes.system import system_bp
 
+    from .routes.products import products_bp
+    app.register_blueprint(products_bp)
+
     app.register_blueprint(suppliers_bp)
     app.register_blueprint(batches_bp)
     app.register_blueprint(inspections_bp)

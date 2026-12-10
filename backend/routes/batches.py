@@ -8,7 +8,8 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import Batch, Supplier, utc_now
+from ..models import Batch, Supplier, Product, utc_now
+from .products import ready_profile
 
 
 batches_bp = Blueprint(
@@ -38,6 +39,11 @@ def serialize(batch):
         "supplier_name": batch.supplier.name,
         "supplier_code": batch.supplier.supplier_code,
         "product_name": batch.product_name,
+        "product_id": batch.product_id,
+        "product_category": (
+            batch.product.category if batch.product else None
+        ),
+        "model_ready": ready_profile(batch.product) is not None,
         "quantity": batch.quantity,
         "manufacture_date": (
             batch.manufacture_date.isoformat()
@@ -55,6 +61,7 @@ def serialize(batch):
         "inspection_count": len(batch.inspections),
         "can_inspect": (
             batch.delivery_status == "Received"
+            and ready_profile(batch.product) is not None
         ),
     }
 
@@ -125,7 +132,6 @@ def create_batch():
 
     required = [
         "supplier_id",
-        "product_name",
         "quantity",
         "manufacture_date",
     ]
@@ -158,7 +164,43 @@ def create_batch():
             "error": "Supplier is inactive"
         }), 400
 
-    product_name = data["product_name"]
+    product_id = data.get("product_id")
+    product = None
+
+    if product_id is not None:
+
+        if type(product_id) is not int or product_id <= 0:
+            return jsonify(error="Invalid product ID"), 400
+
+        product = db.session.get(Product, product_id)
+
+        if product is None:
+            return jsonify(error="Product not found"), 404
+
+        if product.status != "Active":
+            return jsonify(error="Product is inactive"), 400
+
+        product_name = product.name
+
+    else:
+        product_name = data.get("product_name")
+
+        if isinstance(product_name, str):
+
+            aliases = {
+                "water bottle",
+                "water bottle 500ml",
+                "plastic water bottle",
+                "bottle",
+            }
+
+            if product_name.strip().lower() in aliases:
+
+                product = Product.query.filter_by(
+                    sku="QV-BTL-001",
+                    status="Active",
+                ).first()
+
 
     if (
         not isinstance(product_name, str)
@@ -204,6 +246,7 @@ def create_batch():
         ),
         supplier_id=supplier.id,
         product_name=product_name.strip(),
+        product_id=product.id if product else None,
         quantity=quantity,
         manufacture_date=manufacture_date,
         delivery_status="Dispatched",

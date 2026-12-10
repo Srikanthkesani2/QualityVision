@@ -18,6 +18,32 @@ def app(tmp_path, monkeypatch):
         "HEATMAP_FOLDER": tmp_path / "heatmaps",
     })
 
+
+    from backend.models import Product, ModelProfile
+
+    with app.app_context():
+
+        product = Product(
+            sku="QV-BTL-001",
+            name="Bottle",
+            category="bottle",
+            status="Active",
+        )
+
+        db.session.add(product)
+        db.session.flush()
+
+        db.session.add(ModelProfile(
+            product_id=product.id,
+            model_version="patchcore-bottle-v1",
+            checkpoint_path="artifacts/models/patchcore_bottle_v1.pt",
+            calibration_path="artifacts/models/threshold.json",
+            evaluation_path="artifacts/evaluation/metrics.json",
+            status="Ready",
+        ))
+
+        db.session.commit()
+
     yield app
 
     with app.app_context():

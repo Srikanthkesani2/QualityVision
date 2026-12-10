@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useModel } from "@/lib/queries";
 import { pageHead } from "@/lib/head";
@@ -27,7 +28,10 @@ function Confusion({ m }: { m: unknown }) {
   else if (m && typeof m === "object") {
     const o = m as R;
     const n = (k: string) => Number(o[k] ?? 0);
-    if (["tn", "fp", "fn", "tp"].some((k) => k in o)) g = [[n("tn"), n("fp")], [n("fn"), n("tp")]];
+    if (["true_negative", "false_positive", "false_negative", "true_positive"].every((k) => k in o))
+      g = [[n("true_negative"), n("false_positive")], [n("false_negative"), n("true_positive")]];
+    else if (["tn", "fp", "fn", "tp"].every((k) => k in o))
+      g = [[n("tn"), n("fp")], [n("fn"), n("tp")]];
   }
   if (!g) return <p className="label-mono">{NA}</p>;
   const max = Math.max(...g.flat(), 1);
@@ -49,10 +53,25 @@ function Confusion({ m }: { m: unknown }) {
 }
 
 function Model() {
-  const q = useModel();
+  const [product, setProduct] = useState("bottle");
+  const q = useModel(product);
   return (
     <div>
       <PageHeader index="08" title="AI model" lead="Technical profile of the local anomaly-detection engine. All values come from the backend; missing values show as Not available." />
+      <div className="mb-6 flex flex-wrap gap-2">
+        {["bottle", "screw", "tile"].map((p) => (
+          <button key={p}
+            aria-pressed={product === p}
+            onClick={() => setProduct(p)}
+            className={`border px-5 py-2 font-mono text-sm capitalize ${
+              product === p
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground"
+            }`}>
+            {p}
+          </button>
+        ))}
+      </div>
       {q.isPending ? <Rows n={6} /> : q.isError ? <ErrorState error={q.error} retry={() => q.refetch()} /> : (() => {
         const d = q.data;
         const ev = d.evaluation;
@@ -61,13 +80,13 @@ function Model() {
           ["Architecture", str(d.model_name)], ["Backbone", str(d.backbone)], ["Framework", str(d.framework)], ["Dataset", str(d.dataset)],
           ["Version", str(d.model_version)], ["Device", str(d.device)], ["Execution", str(d.execution)], ["Image size", str(d.image_size)],
           ["Model size", d.model_size_mb != null ? `${num(d.model_size_mb, 1)} MB` : NA],
-          ["Threshold", str(pick(cal, "threshold"))], ["Calibration samples", str(pick(cal, "sample_count", "samples", "num_samples", "n_samples"))],
+          ["Threshold", str(pick(cal, "threshold"))], ["Calibration samples", str(pick(cal, "calibration_images", "sample_count", "samples", "num_samples", "n_samples"))],
         ];
         const metrics: [string, unknown][] = [
           ["Accuracy", pick(ev, "accuracy")], ["Precision", pick(ev, "precision")], ["Recall", pick(ev, "recall")],
           ["F1 score", pick(ev, "f1", "f1_score")], ["Image AUROC", pick(ev, "image_auroc", "image_AUROC")], ["Pixel AUROC", pick(ev, "pixel_auroc", "pixel_AUROC")],
         ];
-        const per = pick(ev, "per_category", "categories");
+        const per = pick(ev, "category_results", "per_category", "categories");
         const perRows: R[] = Array.isArray(per) ? (per as R[]) : per && typeof per === "object" ? Object.entries(per as R).map(([category, v]) => ({ category, ...(v as R) })) : [];
         const timing = pick(ev, "inference_time_ms", "mean_inference_ms", "avg_inference_ms", "inference_timing");
         const lim = Array.isArray(d.limitations) ? d.limitations : d.limitations ? [d.limitations] : [];
@@ -122,7 +141,7 @@ function Model() {
             </div>
             <Panel title="Limitations">
               {lim.length ? <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">{lim.map((l, i) => <li key={i}>{String(l)}</li>)}</ul> : <p className="text-sm text-muted-foreground">{NA}</p>}
-              <div className="mt-4"><Notice>Validated only for the MVTec AD Bottle category. Anomaly scores are distances, not confidence percentages.</Notice></div>
+              <div className="mt-4"><Notice>Evaluation applies to the selected MVTec AD product category. Anomaly scores are distances, not confidence percentages. Human review is required.</Notice></div>
             </Panel>
           </div>
         );

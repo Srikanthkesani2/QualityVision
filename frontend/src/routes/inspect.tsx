@@ -1,3 +1,4 @@
+import { BulkInspection } from "@/components/qv/BulkInspection";
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -18,14 +19,28 @@ export const Route = createFileRoute("/inspect")({
 });
 
 const TYPES = ["image/png", "image/jpeg"];
-const MAX_MB = 15;
+const MAX_MB = 9;
 
 function Lab() {
   const search = Route.useSearch();
   const batches = useBatches();
-  const samples = useSamples();
   const received = batches.data?.filter((b) => b.can_inspect) ?? [];
   const [batchId, setBatchId] = useState<number | null>(search.batch ?? null);
+  const selectedBatch = received.find((b) => b.id === batchId);
+  const category = selectedBatch?.product_category ?? null;
+  const supported = ["bottle", "screw", "tile"].includes(category ?? "");
+  const samples = useSamples(supported ? category : null);
+  const [sampleCategory, setSampleCategory] = useState("all");
+  const [samplePage, setSamplePage] = useState(0);
+  const sampleRequest = useRef(0);
+  const filteredSamples = (samples.data ?? []).filter(
+    (s) => sampleCategory === "all" || s.category === sampleCategory
+  );
+  const pageSize = 12;
+  const pageCount = Math.max(1, Math.ceil(filteredSamples.length / pageSize));
+  const visibleSamples = filteredSamples.slice(
+    samplePage * pageSize, (samplePage + 1) * pageSize
+  );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
@@ -43,6 +58,9 @@ function Lab() {
   }, [file]);
 
   const accept = (f: File | undefined) => {
+    if (run.isPending) return;
+    sampleRequest.current += 1;
+    setLoadingSample(null);
     setResult(null);
     run.reset();
     if (!f) return;
@@ -57,17 +75,20 @@ function Lab() {
     accept(e.dataTransfer.files[0]);
   };
   const pickSample = async (s: Sample) => {
+    const token = ++sampleRequest.current;
     setLoadingSample(s.id);
     try {
-      accept(await api.sampleFile(s));
+      const downloaded = await api.sampleFile(s);
+      if (token === sampleRequest.current) accept(downloaded);
     } catch (e) {
-      setFileErr(e instanceof ApiError ? e.message : "Could not load sample");
+      if (token === sampleRequest.current)
+        setFileErr(e instanceof ApiError ? e.message : "Could not load sample");
     } finally {
-      setLoadingSample(null);
+      if (token === sampleRequest.current) setLoadingSample(null);
     }
   };
   const start = () => {
-    if (!file || batchId === null || run.isPending) return;
+    if (!file || !selectedBatch || batchId === null || run.isPending || loadingSample !== null) return;
     run.mutate({ b: batchId, f: file }, { onSuccess: (r) => setResult(r) });
   };
   const pending = run.isPending;
@@ -80,8 +101,13 @@ function Lab() {
           <div className="label-mono mb-3"><span className="text-primary">05</span> · Optical inspection laboratory</div>
           <h1 className="font-display text-5xl font-medium leading-[0.95] md:text-6xl">Inspect.<br /><span className="text-cyan">Measure.</span> Decide.</h1>
         </div>
-        <Notice>PatchCore is validated for the <strong className="text-foreground">MVTec AD Bottle</strong> category only. Results on other products are not validated.</Notice>
+        <Notice>
+          {selectedBatch
+            ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `The product-specific PatchCore model was evaluated on MVTec AD ${category} images.` : "Use the registered product model and its capture guidelines."} Performance on unrelated products or capture conditions is not established. Human review is required.</>
+            : "Select a received batch to use its product-specific PatchCore model. Bottle, Screw and Tile have separate evaluated models. Human review is required."}
+        </Notice>
       </header>
+      <BulkInspection key={batchId ?? "none"} batchId={selectedBatch?.id ?? null}/>
 
       <div className="relative grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)_380px]">
         {/* Column 1: setup */}
@@ -90,24 +116,64 @@ function Lab() {
             {batches.isError ? <ErrorState error={batches.error} retry={() => batches.refetch()} /> : (
               <>
                 <label htmlFor="lab-batch" className="sr-only">Received batch</label>
-                <select id="lab-batch" className="h-10 w-full border border-input bg-background px-3 text-sm" value={batchId ?? ""} onChange={(e) => setBatchId(e.target.value ? Number(e.target.value) : null)}>
+                <select id="lab-batch" className="h-10 w-full border border-input bg-background px-3 text-sm" value={batchId ?? ""} disabled={pending} onChange={(e) => {
+                  sampleRequest.current += 1;
+                  setBatchId(e.target.value ? Number(e.target.value) : null);
+                  setFile(null);
+                  setResult(null);
+                  setFileErr(null);
+                  setLoadingSample(null);
+                  setSampleCategory("all");
+                  setSamplePage(0);
+                  run.reset();
+                }}>
                   <option value="">{batches.isPending ? "Loading batches…" : received.length ? "Select received batch" : "No received batches"}</option>
                   {received.map((b) => <option key={b.id} value={b.id}>{b.batch_code} — {b.product_name}</option>)}
                 </select>
-                <p className="mt-2 text-xs text-muted-foreground">Only batches marked Received can be inspected.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Only received batches with an available AI model can be inspected.</p>
               </>
             )}
           </Panel>
           <Panel title="02 · Sample gallery" meta={samples.data ? `${samples.data.length}` : undefined}>
-            {samples.isPending ? <p className="label-mono">Loading…</p> : samples.isError ? <p className="text-xs text-muted-foreground">Samples unavailable while the backend is offline.</p> : !samples.data?.length ? <p className="text-xs text-muted-foreground">No local samples.</p> : (
-              <div className="grid grid-cols-3 gap-2">
-                {samples.data.map((s) => (
+            {!selectedBatch ? <p className="text-xs text-muted-foreground">Select a batch to load its product samples.</p> : !supported ? <p className="text-xs text-muted-foreground">No benchmark gallery for this product. Upload your own image.</p> : samples.isPending ? <p className="label-mono">Loading…</p> : samples.isError ? <p className="text-xs text-muted-foreground">Product samples could not be loaded.</p> : !samples.data?.length ? <p className="text-xs text-muted-foreground">No local samples.</p> : (
+              <div className="space-y-3">
+                <select aria-label="Filter sample category"
+                  className="h-9 w-full border border-input bg-background px-2 text-xs"
+                  value={sampleCategory}
+                  onChange={(e) => {
+                    setSampleCategory(e.target.value);
+                    setSamplePage(0);
+                  }}>
+                  <option value="all">All categories</option>
+                  {[...new Set(samples.data.map((s) => s.category))].map((c) =>
+                    <option key={c} value={c}>{c.replace(/_/g, " ")}</option>
+                  )}
+                </select>
+                <div className="grid grid-cols-3 gap-2">
+                {visibleSamples.map((s) => (
                   <button key={s.id} onClick={() => pickSample(s)} disabled={pending} className="group relative aspect-square overflow-hidden border border-border hover:border-primary" title={`${s.category} · ${s.label}`}>
                     <img src={assetUrl(s.image_url) ?? ""} alt={`${s.category} ${s.label}`} className="h-full w-full object-cover opacity-80 group-hover:opacity-100" loading="lazy" />
                     <span className="absolute inset-x-0 bottom-0 truncate bg-background/85 px-1 font-mono text-[0.55rem] uppercase">{s.label}</span>
                     {loadingSample === s.id && <Loader2 className="absolute inset-0 m-auto h-4 w-4 animate-spin" />}
                   </button>
                 ))}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Button size="sm" variant="outline"
+                    disabled={samplePage === 0}
+                    onClick={() => setSamplePage((p) => p - 1)}>
+                    Prev
+                  </Button>
+                  <span className="label-mono">{samplePage + 1}/{pageCount}</span>
+                  <Button size="sm" variant="outline"
+                    disabled={samplePage + 1 >= pageCount}
+                    onClick={() => setSamplePage((p) => p + 1)}>
+                    Next
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {filteredSamples.length} available samples
+                </p>
               </div>
             )}
           </Panel>
@@ -155,7 +221,7 @@ function Lab() {
           <input ref={input} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => (accept(e.target.files?.[0]), (e.target.value = ""))} />
           {fileErr && <p className="mt-2 text-sm text-signal" role="alert">{fileErr}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button size="lg" className="rounded-none" onClick={start} disabled={!file || batchId === null || pending}>
+            <Button size="lg" className="rounded-none" onClick={start} disabled={!file || !selectedBatch || pending || loadingSample !== null}>
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />} {pending ? "Inspecting…" : "Run inspection"}
             </Button>
             {result && <Button variant="outline" className="rounded-none" onClick={() => (setResult(null), setFile(null))}>New specimen</Button>}

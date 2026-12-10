@@ -56,7 +56,7 @@ function Settings() {
         </Panel>
         <Panel title="System limitations">
           <div className="space-y-3">
-            <Notice>The model is validated for MVTec AD Bottle images only.</Notice>
+            <Notice>QualityVision includes separately evaluated Bottle, Screw and Tile models. Inspection requires an available product-specific model. Human review is required.</Notice>
             <Notice>Batch tracking does not prove authenticity; reports cover submitted images only.</Notice>
             <Notice tone="cyan">Backup and reset are not available because the backend does not provide them.</Notice>
           </div>

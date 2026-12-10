@@ -25,21 +25,49 @@ inspections_bp = Blueprint(
     url_prefix="/api/inspections",
 )
 
+from .products import ready_profile
+
+ROOT = Path(__file__).resolve().parents[2]
+
 engine = None
+engine_key = None
 engine_lock = Lock()
 
 
-def get_engine():
+def get_engine(profile):
 
-    global engine
+    global engine, engine_key
 
-    if engine is None:
+    checkpoint = ROOT / profile.checkpoint_path
+    calibration = ROOT / profile.calibration_path
+
+    key = (
+        profile.model_version,
+        str(checkpoint),
+        checkpoint.stat().st_mtime_ns,
+        str(calibration),
+        calibration.stat().st_mtime_ns,
+        str(current_app.config["HEATMAP_FOLDER"]),
+    )
+
+    if engine is None or engine_key != key:
 
         from ..ai.inspection import InspectionEngine
 
-        engine = InspectionEngine(
-            heatmap_dir=current_app.config["HEATMAP_FOLDER"]
+        engine = None
+        engine_key = None
+
+        candidate = InspectionEngine(
+            heatmap_dir=current_app.config["HEATMAP_FOLDER"],
+            model_path=checkpoint,
+            calibration_path=calibration,
         )
+
+        if candidate.ai.model_version != profile.model_version:
+            raise RuntimeError("Model registry version mismatch")
+
+        engine = candidate
+        engine_key = key
 
     return engine
 
@@ -100,6 +128,15 @@ def create_inspection():
         return jsonify({
             "error": (
                 "Batch must be received before inspection"
+            )
+        }), 409
+
+    profile = ready_profile(batch.product)
+
+    if profile is None:
+        return jsonify({
+            "error": (
+                "No ready AI model for this batch product"
             )
         }), 409
 
@@ -188,7 +225,7 @@ def create_inspection():
 
         with engine_lock:
 
-            result = get_engine().inspect(image_path)
+            result = get_engine(profile).inspect(image_path)
 
         heatmap_path = Path(
             result["heatmap_image"]

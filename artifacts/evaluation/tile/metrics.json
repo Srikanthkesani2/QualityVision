@@ -1,0 +1,18 @@
+{
+  "model_version": "patchcore-tile-v1",
+  "dataset": "MVTec AD tile",
+  "test_images": 117,
+  "threshold": 11.466475486755371,
+  "accuracy": 0.9743589743589743,
+  "precision": 1.0,
+  "recall": 0.9642857142857143,
+  "f1_score": 0.9818181818181818,
+  "image_auroc": 0.9996392496392497,
+  "confusion_matrix": {
+    "true_negative": 33,
+    "false_positive": 0,
+    "false_negative": 3,
+    "true_positive": 81
+  },
+  "mean_inference_ms": 38.02623329014999
+}

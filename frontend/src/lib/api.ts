@@ -50,6 +50,9 @@ export interface Batch {
   supplier_name: string;
   supplier_code: string;
   product_name: string;
+  product_id: number | null;
+  product_category: string | null;
+  model_ready: boolean;
   quantity: number;
   manufacture_date: string;
   delivery_status: string;
@@ -59,9 +62,11 @@ export interface Batch {
   inspection_count: number;
   can_inspect: boolean;
 }
+export interface Product { id: number; sku: string; name: string; category: string; status: string; model_ready: boolean; model_version: string | null; batch_count: number; }
 export interface BatchInput {
+  product_id?: number;
   supplier_id: number;
-  product_name: string;
+  product_name?: string;
   quantity: number;
   manufacture_date: string;
 }
@@ -209,6 +214,9 @@ export function assetUrl(u: string | null | undefined): string | null {
 }
 
 export const api = {
+  products: () => request<Product[]>("/api/products"),
+  createProduct: (b: {sku:string;name:string;category:string}) => request<Product>("/api/products", json("POST",b)),
+  updateProduct: (id:number,b:{name?:string;status?:string}) => request<Product>(`/api/products/${id}`,json("PATCH",b)),
   health: () => request<Health>("/api/health"),
   suppliers: (q?: Query) => request<Supplier[]>(`/api/suppliers${qs(q)}`),
   supplier: (id: number) => request<Supplier>(`/api/suppliers/${id}`),
@@ -233,8 +241,10 @@ export const api = {
   dashboard: () => request<Dashboard>("/api/dashboard"),
   report: (id: number) => request<BatchReport>(`/api/reports/batch/${id}`),
   csv: async () => (await raw("/api/reports/inspections.csv")).blob(),
-  model: () => request<ModelInfo>("/api/system/model"),
-  samples: () => request<Sample[]>("/api/system/samples"),
+  model: (product = "bottle") =>
+    request<ModelInfo>(`/api/system/model${qs({ product })}`),
+  samples: (product = "bottle") =>
+    request<Sample[]>(`/api/system/samples${qs({ product })}`),
   sampleFile: async (s: Sample) => {
     const url = assetUrl(s.image_url);
     if (!url) throw new ApiError("Sample has no image URL", 400);

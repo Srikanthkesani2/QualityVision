@@ -53,6 +53,18 @@ class Supplier(db.Model):
 
 class Batch(db.Model):
 
+    product_id = db.Column(
+        db.Integer,
+        db.ForeignKey("products.id"),
+        nullable=True,
+    )
+
+    product = db.relationship(
+        "Product",
+        backref="batches",
+    )
+
+
     __tablename__ = "batches"
 
     id = db.Column(

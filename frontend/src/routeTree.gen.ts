@@ -15,6 +15,7 @@ import { Route as DeliveryRouteImport } from './routes/delivery'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as InspectRouteImport } from './routes/inspect'
 import { Route as ModelRouteImport } from './routes/model'
+import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SuppliersRouteImport } from './routes/suppliers'
@@ -49,6 +50,11 @@ const ModelRoute = ModelRouteImport.update({
   path: '/model',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProductsRoute = ProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/inspect': typeof InspectRoute
   '/model': typeof ModelRoute
+  '/products': typeof ProductsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/suppliers': typeof SuppliersRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/inspect': typeof InspectRoute
   '/model': typeof ModelRoute
+  '/products': typeof ProductsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/suppliers': typeof SuppliersRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/inspect': typeof InspectRoute
   '/model': typeof ModelRoute
+  '/products': typeof ProductsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/suppliers': typeof SuppliersRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/inspect'
     | '/model'
+    | '/products'
     | '/reports'
     | '/settings'
     | '/suppliers'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/inspect'
     | '/model'
+    | '/products'
     | '/reports'
     | '/settings'
     | '/suppliers'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/inspect'
     | '/model'
+    | '/products'
     | '/reports'
     | '/settings'
     | '/suppliers'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   InspectRoute: typeof InspectRoute
   ModelRoute: typeof ModelRoute
+  ProductsRoute: typeof ProductsRoute
   ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
   SuppliersRoute: typeof SuppliersRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ModelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/products': {
+      id: '/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof ProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   InspectRoute: InspectRoute,
   ModelRoute: ModelRoute,
+  ProductsRoute: ProductsRoute,
   ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
   SuppliersRoute: SuppliersRoute,
