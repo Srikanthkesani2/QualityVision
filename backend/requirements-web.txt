@@ -4,3 +4,4 @@ Flask-Cors>=5,<7
 pytest>=8,<10
 qrcode==8.2
 opencv-python-headless==5.1.0.95
+reportlab==4.4.10

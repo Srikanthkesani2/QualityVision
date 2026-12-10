@@ -1,3 +1,4 @@
+import { BatchQuality, SupplierQuality } from "@/components/qv/BatchQuality";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -71,6 +72,7 @@ function Reports() {
         </select>
       </div>
       {id === null && <div className="mb-6 space-y-6">
+        <SupplierQuality />
         <h2 className="font-display text-2xl">Supplier performance and product trends</h2>
         <Notice>These are observation and review counts. Multiple observations can depict the same physical product.</Notice>
         {analytics.isPending ? <Rows /> : analytics.isError ? <ErrorState error={analytics.error} retry={() => analytics.refetch()} /> : <>
@@ -124,6 +126,7 @@ function Reports() {
               {" · "}{session.status} · {session.uncertain} uncertain · {session.unsupported} unsupported · {session.human_confirmed_defects} human confirmed defects
             </li>)}</ul>
           </section>}
+          <BatchQuality key={id} batch={r.data.batch.id} />
           {!r.data.inspections.length ? <EmptyState title="No inspections for this batch" /> : (
             <div className={tableWrap}>
               <table className="w-full">

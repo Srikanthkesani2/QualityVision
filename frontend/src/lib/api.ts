@@ -1,3 +1,4 @@
+import type { Assessment, CategoryPolicy, Incident, PolicyLimits, QualityEngine, SupplierCategory } from "./quality-api";
 import type { GeneralObservation, GeneralSession, GeneralSummary } from "./general-api";
 import { key } from "./rules";
 // Centralized typed client for the local QualityVision Flask backend.
@@ -284,6 +285,20 @@ export const api = {
     request<GeneralSummary[]>(`/api/inspection-sessions/general${qs({ batch_id })}`),
   generalSession: (id: number) =>
     request<GeneralSession>(`/api/inspection-sessions/general/${id}`),
+  assessment: (id: number) => request<Assessment>(`/api/quality/batches/${id}`),
+  supplierQuality: () => request<{ groups: SupplierCategory[] }>("/api/quality/suppliers"),
+  savePolicy: (category: string, base_version: number, limits: PolicyLimits) =>
+    request<CategoryPolicy>("/api/quality/policies", json("POST", { category, base_version, limits })),
+  linkUnit: (batch: number, engine: QualityEngine, observation_id: number, unit_code: string) =>
+    request<Assessment>(`/api/quality/batches/${batch}/unit-evidence`,
+      json("PUT", { engine, observation_id, unit_code })),
+  incidents: (batch: number) => request<Incident[]>(`/api/quality/batches/${batch}/incidents`),
+  createIncident: (batch: number, observations: { engine: QualityEngine; id: number }[]) =>
+    request<Incident>(`/api/quality/batches/${batch}/incidents`, json("POST", { observations })),
+  pendingWebcam: () =>
+    request<{ engine: "general" | "specialized"; id: number } | null>("/api/inspection-sessions/webcam"),
+  startSpecializedWebcam: (body: FormData) =>
+    request<InspectionRun>("/api/inspection-sessions", { method: "POST", body }),
   startGeneralSession: (body: FormData) =>
     request<GeneralSession>("/api/inspection-sessions", { method: "POST", body }),
   controlGeneralSession: (id: number, action: "cancel" | "resume") =>

@@ -334,6 +334,7 @@ class InspectionSession(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), nullable=False, index=True)
     profile_id = db.Column(db.Integer, db.ForeignKey("model_profiles.id"), nullable=False)
+    capture_source = db.Column(db.String(12), nullable=False, default="upload", server_default="upload")
     mode = db.Column(db.String(10), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
     profile = db.relationship("ModelProfile")
@@ -372,6 +373,7 @@ class GeneralSession(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), index=True)
+    capture_source = db.Column(db.String(12), nullable=False, default="upload", server_default="upload")
     mode = db.Column(db.String(10), nullable=False)
     prompt = db.Column(db.String(160), nullable=False, default="")
     detector = db.Column(db.String(20), nullable=False)
@@ -429,3 +431,37 @@ class GeneralObservation(db.Model):
     error = db.Column(db.String(255))
     manual_decision = db.Column(db.String(20), nullable=False, default="Pending")
     notes = db.Column(db.Text)
+
+
+class BatchPolicy(db.Model):
+    __tablename__ = "batch_policies"
+
+    id = db.Column(db.Integer, primary_key=True)
+    category = db.Column(db.String(80), nullable=False)
+    version = db.Column(db.Integer, nullable=False)
+    limits = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (db.UniqueConstraint("category", "version"),)
+
+
+class UnitEvidence(db.Model):
+    __tablename__ = "batch_unit_evidence"
+
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), nullable=False, index=True)
+    unit_code = db.Column(db.String(80), nullable=False)
+    inspection_id = db.Column(db.Integer, db.ForeignKey("inspections.id"), unique=True)
+    general_id = db.Column(db.Integer, db.ForeignKey("general_observations.id"), unique=True)
+    linked_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (db.CheckConstraint("(inspection_id IS NULL) != (general_id IS NULL)"),)
+
+
+class NonconformanceReport(db.Model):
+    __tablename__ = "nonconformance_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    snapshot = db.Column(db.JSON, nullable=False)

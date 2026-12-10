@@ -79,6 +79,12 @@ def create_app(test_config=None):
             columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(batches)")}
             if "product_id" not in columns:
                 conn.exec_driver_sql("ALTER TABLE batches ADD COLUMN product_id INTEGER REFERENCES products(id)")
+            for table in ("inspection_sessions", "general_sessions"):
+                columns = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+                if "capture_source" not in columns:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {table} ADD COLUMN capture_source VARCHAR(12) NOT NULL DEFAULT 'upload'",
+                    )
 
         if app.config.get("SEED_BUILTINS", not app.testing):
             from .model_registry import seed_catalogue
@@ -184,6 +190,8 @@ def create_app(test_config=None):
     app.register_blueprint(inspections_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(reports_bp)
+    from .routes.quality import quality_bp
+    app.register_blueprint(quality_bp)
     app.register_blueprint(system_bp)
 
     return app

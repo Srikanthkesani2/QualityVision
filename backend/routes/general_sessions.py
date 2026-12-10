@@ -43,7 +43,7 @@ def summary(run):
     items = [item for frame in run.frames for item in frame.observations]
     expected = len(video_schedule(run.source_frames, run.source_fps, run.fps)) if run.video else len(run.frames)
     return {
-        "id": run.id, "batch_id": run.batch_id, "inspection_mode": "general", "mode": run.mode,
+        "id": run.id, "batch_id": run.batch_id, "inspection_mode": "general", "mode": run.mode, "capture_source": run.capture_source,
         "prompt": run.prompt, "detector": run.detector, "status": run.status, "error": run.error,
         "cancel_requested": run.cancel_requested, "created_at": run.created_at.isoformat(),
         "fps": run.fps, "reference_count": len(run.references),
@@ -75,7 +75,7 @@ def details(run):
     }
 
 
-def create_general():
+def create_general(source="upload"):
     mode = request.form.get("mode")
     prompt = request.form.get("object_description", "").strip()
     detector = request.form.get("detector", "ssdlite")
@@ -113,7 +113,7 @@ def create_general():
         if not 0.25 <= fps <= 2:
             return jsonify(error="Video sampling rate must be between 0.25 and 2 fps"), 400
 
-    run = GeneralSession(batch_id=batch_id, mode=mode, prompt=prompt, detector=detector, layout=layout, fps=fps)
+    run = GeneralSession(batch_id=batch_id, mode=mode, prompt=prompt, detector=detector, layout=layout, fps=fps, capture_source=source)
     db.session.add(run)
     db.session.flush()
     folder = work_folder(run.id)

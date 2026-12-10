@@ -1,3 +1,5 @@
+import { WebcamInspection } from "./WebcamInspection";
+import { EvidenceTimeline } from "./EvidenceTimeline";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, assetUrl, type InspectionMode } from "@/lib/api";
@@ -16,6 +18,8 @@ function Review({ item, run }: { item: GeneralObservation; run: number }) {
     mutationFn: () => api.reviewGeneral(run, item.id, decision, notes),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["general-session", run] });
+      void cache.invalidateQueries({ queryKey: ["batch-quality"] });
+      void cache.invalidateQueries({ queryKey: ["supplier-quality"] });
       void cache.invalidateQueries({ queryKey: ["general-history"] });
     },
   });
@@ -124,12 +128,15 @@ function Observation({ item, run }: { item: GeneralObservation; run: number }) {
 export function GeneralInspection({
   initialBatch,
   initialRun,
+  initialMode = "single",
 }: {
   initialBatch: number | undefined;
   initialRun: number | undefined;
+  initialMode?: InspectionMode | "webcam";
 }) {
   const [batchId, setBatchId] = useState<number | null>(initialBatch ?? null);
-  const [mode, setMode] = useState<InspectionMode>("single");
+  const [mode, setMode] = useState<InspectionMode | "webcam">(initialMode);
+  const [prompt, setPrompt] = useState("");
   const [grid, setGrid] = useState(false);
   const [selected, setSelected] = useState<number | null>(initialRun ?? null);
   const batches = useBatches();
@@ -170,6 +177,7 @@ export function GeneralInspection({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (mode === "webcam") return;
           const body = new FormData(event.currentTarget);
           body.set("inspection_mode", "general");
           for (const field of ["files", "references"]) {
@@ -190,7 +198,7 @@ export function GeneralInspection({
               className={selectClass}
               value={mode}
               onChange={(event) => {
-                setMode(event.target.value as InspectionMode);
+                setMode(event.target.value as InspectionMode | "webcam");
                 setGrid(false);
               }}
             >
@@ -198,6 +206,7 @@ export function GeneralInspection({
               <option value="bulk">Bulk images</option>
               <option value="group">Group photograph</option>
               <option value="video">Recorded video</option>
+              <option value="webcam">Laptop webcam</option>
             </select>
           </label>
           <label>
@@ -218,32 +227,38 @@ export function GeneralInspection({
                 ))}
             </select>
           </label>
-          <label>
-            Inspection media
-            <input
-              key={mode}
-              name="files"
-              type="file"
-              required
-              className={selectClass}
-              multiple={mode === "bulk"}
-              accept={mode === "video" ? ".mp4,.mov,.avi,.webm" : "image/png,image/jpeg"}
-            />
-          </label>
-          <label>
-            Normal reference images (optional, 1–4)
-            <input
-              name="references"
-              type="file"
-              className={selectClass}
-              accept="image/png,image/jpeg"
-              multiple
-            />
-          </label>
+          {mode !== "webcam" && (
+            <>
+              <label>
+                Inspection media
+                <input
+                  key={mode}
+                  name="files"
+                  type="file"
+                  required
+                  className={selectClass}
+                  multiple={mode === "bulk"}
+                  accept={mode === "video" ? ".mp4,.mov,.avi,.webm" : "image/png,image/jpeg"}
+                />
+              </label>
+              <label>
+                Normal reference images (optional, 1–4)
+                <input
+                  name="references"
+                  type="file"
+                  className={selectClass}
+                  accept="image/png,image/jpeg"
+                  multiple
+                />
+              </label>
+            </>
+          )}
           <label>
             Object description (optional)
             <input
               name="object_description"
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
               className={selectClass}
               maxLength={160}
               placeholder="e.g. bottle"
@@ -285,6 +300,13 @@ export function GeneralInspection({
             Manually inspect fixed grid slots
           </label>
         )}
+        {mode === "group" && (
+          <p className="text-sm text-muted-foreground">
+            Use sharp images with visible, separated objects. Boxes locate candidate objects.
+            Response maps do not verify cracks or dents. If no object is supported, use a deliberate
+            grid with one visible item per slot.
+          </p>
+        )}
         {grid && (
           <div className="grid max-w-xs grid-cols-2 gap-3">
             <label>
@@ -321,10 +343,30 @@ export function GeneralInspection({
         )}
         {batches.isError && <ErrorState error={batches.error} />}
         {start.error && <ErrorState error={start.error} />}
-        <Button type="submit" disabled={start.isPending}>
-          {start.isPending ? "Uploading…" : "Start general inspection"}
-        </Button>
+        {mode !== "webcam" && (
+          <Button type="submit" disabled={start.isPending}>
+            {start.isPending ? "Uploading…" : "Start general inspection"}
+          </Button>
+        )}
       </form>
+      {mode === "webcam" && (
+        <div className="mt-4">
+          <WebcamInspection
+            key={batchId}
+            engine="general"
+            batchId={batchId}
+            ready={
+              batchId === null ||
+              Boolean(
+                batches.data?.some(
+                  (batch) => batch.id === batchId && batch.delivery_status === "Received",
+                ),
+              )
+            }
+            prompt={prompt}
+          />
+        </div>
+      )}
       <label className="mt-5 block">
         General inspection history
         <select
@@ -402,8 +444,36 @@ export function GeneralInspection({
               Download original video
             </a>
           )}
+          {run.mode === "video" && (
+            <EvidenceTimeline
+              video={run.source_video_url}
+              markers={run.frames.flatMap((frame) =>
+                frame.timestamp_ms === null
+                  ? []
+                  : [
+                      {
+                        id: `general-frame-${frame.id}`,
+                        timestamp: frame.timestamp_ms,
+                        detail: frame.observations.some(
+                          (item) => item.manual_decision === "Rejected",
+                        )
+                          ? "human-confirmed defect"
+                          : frame.observations.some((item) => item.triage === "uncertain")
+                            ? "uncertain"
+                            : frame.error
+                              ? "unsupported"
+                              : "sampled",
+                      },
+                    ],
+              )}
+            />
+          )}
           {run.frames.map((frame) => (
-            <article key={frame.id} className="space-y-2 border border-border p-3">
+            <article
+              id={`general-frame-${frame.id}`}
+              key={frame.id}
+              className="space-y-2 border border-border p-3"
+            >
               <h3 className="font-medium">
                 {frame.timestamp_ms === null
                   ? `Image ${frame.sequence + 1}`
