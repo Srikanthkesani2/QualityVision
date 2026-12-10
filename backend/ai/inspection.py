@@ -20,7 +20,7 @@ HEATMAP_DIR = ROOT / "storage" / "heatmaps"
 
 class InspectionEngine:
 
-    def __init__(self):
+    def __init__(self, heatmap_dir=HEATMAP_DIR):
 
         self.ai = QualityVisionAI()
 
@@ -44,7 +44,9 @@ class InspectionEngine:
             calibration["pixel_reference"]
         )
 
-        HEATMAP_DIR.mkdir(
+        self.heatmap_dir = Path(heatmap_dir)
+
+        self.heatmap_dir.mkdir(
             parents=True,
             exist_ok=True,
         )
@@ -77,7 +79,7 @@ class InspectionEngine:
         )
 
         heatmap_path = (
-            HEATMAP_DIR / f"{inspection_id}.png"
+            self.heatmap_dir / f"{inspection_id}.png"
         )
 
         try:

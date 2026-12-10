@@ -21,7 +21,7 @@ export const Route = createFileRoute("/batches")({
 const sel = "h-9 border border-input bg-background px-3 text-sm";
 
 function BatchForm({ onDone }: { onDone: () => void }) {
-  const suppliers = useSuppliers({ status: "active" });
+  const suppliers = useSuppliers({ status: "Active" });
   const [f, setF] = useState({ supplier_id: "", product_name: "", quantity: "", manufacture_date: "" });
   const m = useMut(api.createBatch, ["batches", "dashboard", "suppliers"], "Batch registered");
   const submit = (e: FormEvent) => {
@@ -34,7 +34,7 @@ function BatchForm({ onDone }: { onDone: () => void }) {
         <Label htmlFor="b-sup">Active supplier</Label>
         <select id="b-sup" required className={`${sel} w-full`} value={f.supplier_id} onChange={(e) => setF({ ...f, supplier_id: e.target.value })}>
           <option value="">{suppliers.isPending ? "Loading…" : suppliers.isError ? "Suppliers unavailable" : "Select supplier"}</option>
-          {suppliers.data?.filter((s) => s.status === "active").map((s) => <option key={s.id} value={s.id}>{s.supplier_code} — {s.name}</option>)}
+          {suppliers.data?.filter((s) => s.status === "Active").map((s) => <option key={s.id} value={s.id}>{s.supplier_code} — {s.name}</option>)}
         </select>
       </div>
       <div className="space-y-1.5"><Label htmlFor="b-p">Product name</Label><Input id="b-p" required value={f.product_name} onChange={(e) => setF({ ...f, product_name: e.target.value })} className="rounded-none" /></div>

@@ -22,11 +22,14 @@ def enable_foreign_keys(
     cursor.close()
 
 
-def create_app():
+def create_app(test_config=None):
 
     app = Flask(__name__)
 
     app.config.from_object(Config)
+
+    if test_config is not None:
+        app.config.update(test_config)
 
     app.json.sort_keys = False
 

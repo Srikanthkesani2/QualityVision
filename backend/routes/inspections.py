@@ -37,7 +37,9 @@ def get_engine():
 
         from ..ai.inspection import InspectionEngine
 
-        engine = InspectionEngine()
+        engine = InspectionEngine(
+            heatmap_dir=current_app.config["HEATMAP_FOLDER"]
+        )
 
     return engine
 
