@@ -41,10 +41,11 @@ async function main() {
     await page.goto(web + "/inspect", { waitUntil: "networkidle" });
     await page.getByLabel("Inspection engine").selectOption("general");
     await page.locator('select[name="mode"]').selectOption("video");
+    const playable = process.env.QV_BROWSER_TIMELINE_FILE;
     await page
       .getByLabel("Inspection media")
-      .setInputFiles(path.join(fixture, "video.avi"));
-    await page.getByLabel("Samples per second").fill("0.25");
+      .setInputFiles(playable || path.join(fixture, "video.avi"));
+    await page.getByLabel("Samples per second").fill(playable ? "0.5" : "0.25");
     await page.getByLabel("Manually inspect fixed grid slots").check();
     await page.getByLabel("Columns").fill("1");
     const submit = page.waitForResponse(
@@ -70,17 +71,40 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
     assert.equal(result.status, "completed", JSON.stringify(result));
-    assert.equal(result.successfully_inspected, 1);
-    assert.equal(result.uncertain, 1);
+    assert.equal(result.successfully_inspected, playable ? 2 : 1);
+    assert.equal(result.uncertain, playable ? 2 : 1);
     assert.equal(result.detected, 0);
     assert.equal(result.frames[0].timestamp_ms, 0);
+    if (playable) assert.equal(result.frames[1].timestamp_ms, 2000);
     assert.deepEqual(clientAdvance, []);
 
     await page.goto(web + "/inspect?general=" + id, {
       waitUntil: "networkidle",
     });
-    await page.getByAltText("Annotated evidence").waitFor();
-    await page.getByText(/Manual grid slot · uncertain/i).click();
+    await page.getByAltText("Annotated evidence").first().waitFor();
+    const timeline = page.getByRole("region", {
+      name: "Recorded evidence timeline",
+    });
+    await timeline.getByRole("button", { name: /0\.00 seconds/ }).click();
+    assert.equal(
+      await timeline
+        .getByRole("button", { name: /0\.00 seconds/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    if (playable) {
+      await timeline.getByRole("button", { name: /2\.00 seconds/ }).click();
+      await page.waitForFunction(() => {
+        const player = document.querySelector(
+          'video[aria-label="Original recorded video"]',
+        );
+        return player && player.currentTime >= 1.9;
+      });
+    }
+    await page
+      .getByText(/Manual grid slot · uncertain/i)
+      .first()
+      .click();
     await page.getByAltText(/WinCLIP response map/).waitFor();
     await page.getByLabel("Human review").selectOption("Rejected");
     await page

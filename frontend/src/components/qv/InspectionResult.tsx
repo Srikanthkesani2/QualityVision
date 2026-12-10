@@ -52,7 +52,7 @@ export function DecisionForm({ i }: { i: Inspection }) {
     setNotes(i.notes ?? "");
     setTouched(false);
   }, [i.id, i.manual_decision, i.notes]);
-  const save = useMut((v: { d: string; n: string }) => api.decide(i.id, v.d, v.n), ["inspections", "inspection", "dashboard", "report", "batches", "analytics"], "Review saved");
+  const save = useMut((v: { d: string; n: string }) => api.decide(i.id, v.d, v.n), ["inspections", "inspection", "dashboard", "report", "batches", "analytics", "batch-quality", "supplier-quality"], "Review saved");
   const need = notesRequired(decision, i.ai_status);
   const invalid = need && !notes.trim();
   return (

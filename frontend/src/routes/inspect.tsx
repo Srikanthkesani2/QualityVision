@@ -1,3 +1,4 @@
+import { WebcamInspection } from "@/components/qv/WebcamInspection";
 import { GeneralInspection } from "@/components/qv/GeneralInspection";
 import { InspectionStudio } from "@/components/qv/InspectionStudio";
 import { createFileRoute } from "@tanstack/react-router";
@@ -14,9 +15,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/inspect")({
-  validateSearch: (s: Record<string, unknown>): { batch?: number; general?: number } => ({
+  validateSearch: (s: Record<string, unknown>): { batch?: number; general?: number; capture?: "webcam" } => ({
     ...(Number(s["batch"]) > 0 ? { batch: Number(s["batch"]) } : {}),
     ...(Number(s["general"]) > 0 ? { general: Number(s["general"]) } : {}),
+    ...(s["capture"] === "webcam" ? { capture: "webcam" as const } : {}),
   }),
   head: pageHead("Inspection Studio", "Inspect product images and recorded video with local models."),
   component: Lab,
@@ -29,11 +31,11 @@ function Lab() {
   const search = Route.useSearch();
   const batches = useBatches();
   const received = batches.data?.filter((b) => b.can_inspect) ?? [];
-  const [engine, setEngine] = useState<"specialized" | "general">(search.general ? "general" : "specialized");
+  const [engine, setEngine] = useState<"specialized" | "general">(search.general || search.capture ? "general" : "specialized");
   useEffect(() => {
     if (search.general) setEngine("general");
   }, [search.general]);
-  const [mode, setMode] = useState<InspectionMode>("single");
+  const [mode, setMode] = useState<InspectionMode | "webcam">(search.capture ?? "single");
   const [batchId, setBatchId] = useState<number | null>(search.batch ?? null);
   const selectedBatch = received.find((b) => b.id === batchId);
   const category = selectedBatch?.product_category ?? null;
@@ -120,7 +122,7 @@ function Lab() {
         </div>
         <Notice>
           {engine === "general" ? "Experimental model scores require independent real-world validation. Review the visible evidence before making a quality decision." : selectedBatch
-            ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `Use ${category} images captured under conditions comparable to the model’s reference data.` : "Use the registered product model and its capture guidelines."} Performance on unrelated products or capture conditions is not established. Human review is required.</>
+            ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `Use ${category} images captured under conditions comparable to the model’s reference data.` : "Use the registered product model and its capture guidelines."} Use General for unfamiliar products, mixed scenes, or cardboard boxes. A uniformly red PatchCore response can indicate a capture mismatch. A heatmap does not verify a defect.</>
             : "Select a received batch to use its product-specific PatchCore model. Bottle, Screw and Tile can use separate local models. Human review is required."}
         </Notice>
       </header>
@@ -132,7 +134,7 @@ function Lab() {
           <option value="general">General · Experimental WinCLIP</option>
         </select>
       </label>
-      {engine === "general" ? <GeneralInspection key={search.general ?? "new"} initialBatch={search.batch} initialRun={search.general} /> : <>
+      {engine === "general" ? <GeneralInspection key={search.general ?? "new"} initialBatch={search.batch} initialRun={search.general} initialMode={search.capture ?? "single"} /> : <>
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Received batch
           <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={batchId ?? ""} disabled={pending} onChange={(e) => {
@@ -146,16 +148,19 @@ function Lab() {
           </select>
         </label>
         <label className="text-sm">Inspection mode
-          <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={mode} disabled={pending} onChange={(e) => setMode(e.target.value as InspectionMode)}>
+          <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={mode} disabled={pending} onChange={(e) => setMode(e.target.value as InspectionMode | "webcam")}>
             <option value="single">Single image</option>
             <option value="bulk">Bulk images</option>
             <option value="group">Group photograph</option>
             <option value="video">Recorded video</option>
+            <option value="webcam">Laptop webcam</option>
           </select>
         </label>
       </div>
       {batches.isError && <ErrorState error={batches.error} retry={() => batches.refetch()} />}
-      <InspectionStudio key={`${batchId}-${mode}`} batchId={batchId} ready={Boolean(selectedBatch)} mode={mode} />
+      {mode === "webcam" && <WebcamInspection key={batchId} engine="specialized" batchId={batchId}
+        ready={Boolean(selectedBatch)} product={selectedBatch?.product_name} />}
+      <InspectionStudio key={`${batchId}-${mode}`} batchId={batchId} ready={Boolean(selectedBatch)} mode={mode === "webcam" ? "single" : mode} />
       {mode === "single" && (
 
       <div className="relative grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)_380px]">

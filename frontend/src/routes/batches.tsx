@@ -58,7 +58,7 @@ function BatchDetail({ b }: { b: Batch }) {
       </dl>
       <div className="flex flex-wrap gap-2">
         {b.can_inspect && <Button asChild className="rounded-none"><Link to="/inspect" search={{ batch: b.id }}>Start inspection</Link></Button>}
-        <Button asChild variant="outline" className="rounded-none"><Link to="/reports" search={{ batch: b.id }}>View batch report</Link></Button>
+        <Button asChild variant="outline" className="rounded-none"><Link to="/reports" search={{ batch: b.id }}>Batch report, assessment and NCR</Link></Button>
       </div>
       <div>
         <div className="label-mono mb-2">Inspections ({b.inspection_count})</div>

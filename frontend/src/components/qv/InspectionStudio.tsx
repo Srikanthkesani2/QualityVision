@@ -1,3 +1,4 @@
+import { EvidenceTimeline } from "./EvidenceTimeline";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type InspectionMode, type InspectionRun } from "@/lib/api";
@@ -186,8 +187,13 @@ export function InspectionStudio({
               {busy ? "Processing…" : "Resume session"}
             </Button>
           )}
+          {run.mode === "video" && <EvidenceTimeline markers={run.items.flatMap((item) => item.timestamp_ms === null ? [] : [{
+            id: `specialized-frame-${item.id}`, timestamp: item.timestamp_ms,
+            detail: item.result?.manual_decision === "Rejected" ? "human-confirmed defect" :
+              item.result?.ai_status === "Needs review" ? "AI flag" : item.error ? "failed" : "sampled",
+          }])} />}
           {run.items.map((item) => (
-            <details key={item.id} className="border border-border p-3">
+            <details id={`specialized-frame-${item.id}`} key={item.id} className="border border-border p-3">
               <summary>
                 {item.label} ·{" "}
                 {item.result?.ai_status ?? (item.error ? "Failed" : "Awaiting processing")}

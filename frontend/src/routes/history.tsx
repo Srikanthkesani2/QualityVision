@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { assetUrl } from "@/lib/api";
+import { api, assetUrl } from "@/lib/api";
 import { useBatches, useInspection, useInspections } from "@/lib/queries";
 import { DECISIONS } from "@/lib/rules";
 import { date, ms, score } from "@/lib/format";
@@ -28,6 +29,9 @@ function History() {
   const [dec, setDec] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const batches = useBatches();
+  const general = useQuery({
+    queryKey: ["general-history", batch], queryFn: () => api.generalHistory(batch ? Number(batch) : undefined),
+  });
   const list = useInspections({ batch_id: batch || undefined, ai_status: ai || undefined, manual_decision: dec || undefined });
   return (
     <div>
@@ -45,6 +49,15 @@ function History() {
           {DECISIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
         </select>
       </div>
+      <details className="mb-4 border border-border p-3">
+        <summary>Experimental general session history</summary>
+        {general.isPending ? <Rows n={2} /> : general.isError ? <ErrorState error={general.error} /> :
+          general.data.length ? <ul className="space-y-1">{general.data.map((run) =>
+            <li key={run.id}><Link className="text-primary underline" to="/inspect" search={{ general: run.id }}>
+              General #{run.id} · {run.mode} · {run.status}
+            </Link> · {run.uncertain} uncertain · {run.human_confirmed_defects} human confirmed</li>
+          )}</ul> : <p>No general sessions in this selection.</p>}
+      </details>
       {list.isPending ? <Rows /> : list.isError ? <ErrorState error={list.error} retry={() => list.refetch()} /> : !list.data?.length ? <EmptyState title="No inspections match" body="Adjust filters or run an inspection." /> : (
         <div className={tableWrap}>
           <table className="w-full">

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useState, type ChangeEvent } from "react";
 import { Check } from "lucide-react";
@@ -58,7 +58,7 @@ function Timeline({ b }: { b: Batch }) {
             <Button type="submit" variant="outline" className="rounded-none" disabled={m.isPending}>Mark {next.label.toLowerCase()}</Button>
           </form>
         ) : (
-          <span className="label-mono !text-primary">Delivery complete</span>
+          <Button asChild variant="outline"><Link to="/inspect" search={{ batch: b.id, capture: "webcam" }}>Start live inspection</Link></Button>
         )}
         {m.isError && <ErrorState error={m.error} />}
       </div>
@@ -68,6 +68,7 @@ function Timeline({ b }: { b: Batch }) {
 
 function Delivery() {
   const list = useBatches();
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const scan = useMut(api.decodeQR, [], "Batch QR recognized");
   const scanFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -75,10 +76,18 @@ function Delivery() {
     if (file) scan.mutate(file, {onSuccess: (batch) => setSelected(batch.id)});
     event.target.value = "";
   };
+  const term = search.trim().toLowerCase();
+  const filtered = list.data?.filter((batch) =>
+    (selected === null || selected === batch.id) &&
+    (!term || batch.batch_code.toLowerCase().includes(term) || String(batch.id) === term)) ?? [];
   return (
     <div>
       <PageHeader index="04" title="Delivery tracking" lead="Dispatched → In transit → Received. Updates are manual and move forward one stage at a time." />
       <div className="mb-6 space-y-2">
+        <label className="block">Batch ID lookup
+          <input className="ml-2 border border-input bg-background p-1" placeholder="Batch code or ID"
+            value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
         <label className="block">Find batch by QR image
           <input className="ml-2" type="file" accept="image/png,image/jpeg" disabled={scan.isPending} onChange={scanFile} />
         </label>
@@ -88,8 +97,8 @@ function Delivery() {
         {scan.isError && <ErrorState error={scan.error} />}
         {selected !== null && <Button variant="outline" onClick={() => setSelected(null)}>Show all batches</Button>}
       </div>
-      {list.isPending ? <Rows /> : list.isError ? <ErrorState error={list.error} retry={() => list.refetch()} /> : !list.data?.length ? <EmptyState title="No batches to track" /> : (
-        <div className="space-y-3">{list.data.filter((b) => selected === null || selected === b.id).map((b) => <Timeline key={b.id} b={b} />)}</div>
+      {list.isPending ? <Rows /> : list.isError ? <ErrorState error={list.error} retry={() => list.refetch()} /> : !filtered.length ? <EmptyState title="No matching batches" /> : (
+        <div className="space-y-3">{filtered.map((b) => <Timeline key={b.id} b={b} />)}</div>
       )}
     </div>
   );

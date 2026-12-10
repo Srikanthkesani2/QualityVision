@@ -38,7 +38,12 @@ def compare_original_rows(before, after):
     with closing(sqlite3.connect(before)) as original, closing(sqlite3.connect(after)) as migrated:
         original.row_factory = sqlite3.Row
         migrated.row_factory = sqlite3.Row
-        tables = ("suppliers", "products", "model_profiles", "batches", "inspections")
+        tables = (
+            "suppliers", "products", "model_profiles", "batches", "inspections", "delivery_events",
+            "inspection_sessions", "inspection_session_items", "training_jobs", "general_sessions",
+            "general_frames", "general_observations", "batch_policies", "batch_unit_evidence",
+            "nonconformance_reports",
+        )
         for table in tables:
             columns = [field[1] for field in original.execute(f"PRAGMA table_info({table})")]
             if not columns:
@@ -177,9 +182,9 @@ def main():
     for command in ("git", "node", "bun"):
         if not shutil.which(command):
             raise SystemExit(f"Install {command} before running this script.")
-    state = subprocess.check_output(("git", "status", "--porcelain", "--untracked-files=normal"), text=True)
+    state = subprocess.check_output(("git", "status", "--porcelain", "--untracked-files=no"), text=True)
     if state:
-        raise SystemExit("Commit or separately preserve your local changes, then run from a clean delivery checkout.")
+        raise SystemExit("Commit or separately preserve tracked changes first. Untracked work is left in place.")
     require_stopped()
     os.umask(0o077)
     archive = None

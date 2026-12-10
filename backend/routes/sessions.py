@@ -8,12 +8,13 @@ from flask import Blueprint, current_app, jsonify, request
 from ..compute import ComputeBusy
 from ..extensions import db
 from ..media import group_crops, load_image, video_observations
-from ..models import Batch, InspectionSession, SessionItem
+from ..models import Batch, GeneralSession, InspectionSession, SessionItem
 from .inspections import inspect_file, serialize
 from .products import ready_profile
 
 sessions_bp = Blueprint("sessions", __name__, url_prefix="/api/inspection-sessions")
 processing = Lock()
+webcam_intake = Lock()
 MODES = {"single", "bulk", "group", "video"}
 
 
@@ -25,6 +26,7 @@ def summary(session):
         "batch_id": session.batch_id,
         "mode": session.mode,
         "inspection_mode": "specialized",
+        "capture_source": session.capture_source,
         "model_version": session.profile.model_version,
         "created_at": session.created_at.isoformat(),
         "total": len(session.items),
@@ -61,12 +63,46 @@ def add_item(session, image, label, paths, timestamp=None, track=None):
 
 @sessions_bp.post("")
 def create():
+    source = request.form.get("capture_source", "upload")
+    if source == "webcam":
+        if request.form.get("mode") != "single":
+            return jsonify(error="A webcam submission must contain one still image"), 400
+        with webcam_intake:
+            if pending_webcam():
+                return jsonify(error="A camera frame is awaiting inspection. Open the pending capture below."), 409
+            return create_session(source)
+    if source != "upload":
+        return jsonify(error="Unsupported capture source"), 400
+    return create_session(source)
+
+
+def pending_webcam():
+    general = GeneralSession.query.filter(
+        GeneralSession.capture_source == "webcam", GeneralSession.status.in_(("queued", "running")),
+    ).order_by(GeneralSession.id).first()
+    if general:
+        return {"engine": "general", "id": general.id}
+    specialized = SessionItem.query.join(InspectionSession).filter(
+        InspectionSession.capture_source == "webcam",
+        SessionItem.inspection_id.is_(None), SessionItem.error.is_(None),
+    ).order_by(SessionItem.id).first()
+    return {"engine": "specialized", "id": specialized.session_id} if specialized else None
+
+
+@sessions_bp.get("/webcam")
+def queued_webcam():
+    return jsonify(pending_webcam())
+
+
+def create_session(source):
     inspection_mode = request.form.get("inspection_mode", "specialized")
     if inspection_mode == "general":
         from .general_sessions import create_general
-        return create_general()
+        return create_general(source)
     if inspection_mode != "specialized":
         return jsonify(error="Invalid inspection mode"), 400
+    if source == "webcam" and request.form.get("confirm_model_match") != "true":
+        return jsonify(error="Confirm the camera subject matches the batch model's trained product and capture conditions"), 409
     mode = request.form.get("mode")
     files = request.files.getlist("files")
     batch = db.session.get(Batch, request.form.get("batch_id", type=int))
@@ -78,7 +114,7 @@ def create():
     if batch.delivery_status != "Received" or profile is None:
         return jsonify(error="Use a received batch with a ready product model"), 409
 
-    session = InspectionSession(batch_id=batch.id, profile_id=profile.id, mode=mode)
+    session = InspectionSession(batch_id=batch.id, profile_id=profile.id, mode=mode, capture_source=source)
     db.session.add(session)
     paths = []
     try:
