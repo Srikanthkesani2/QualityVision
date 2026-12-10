@@ -3,12 +3,12 @@ import uuid
 
 from datetime import date
 
-from flask import Blueprint, jsonify, request
-from sqlalchemy import or_
+from flask import Blueprint, jsonify, request, send_file
+from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import Batch, Supplier, Product, utc_now
+from ..models import Batch, DeliveryEvent, Supplier, Product, utc_now
 from .products import ready_profile
 
 
@@ -32,8 +32,24 @@ TRANSITIONS = {
 
 def serialize(batch):
 
+    events = DeliveryEvent.query.filter_by(batch_id=batch.id).order_by(DeliveryEvent.id).all()
+    receipt = next((event for event in events if event.stage == "Received"), None)
+    actual = receipt.actual_quantity if receipt else None
+    history = [{"stage": event.stage, "at": event.created_at.isoformat()} for event in events]
+    # Existing databases only recorded dispatch and receipt timestamps.
+    if batch.dispatched_at and not any(event["stage"] == "Dispatched" for event in history):
+        history.insert(0, {"stage": "Dispatched", "at": batch.dispatched_at.isoformat()})
+    if batch.received_at and receipt is None:
+        history.append({"stage": "Received", "at": batch.received_at.isoformat()})
+    model_ready = ready_profile(batch.product) is not None
     return {
         "id": batch.id,
+        "expected_quantity": batch.quantity,
+        "actual_quantity": actual,
+        "shortage": max(0, batch.quantity - actual) if actual is not None else None,
+        "excess": max(0, actual - batch.quantity) if actual is not None else None,
+        "delivery_events": history,
+        "qr_url": f"/api/batches/{batch.id}/qr.png",
         "batch_code": batch.batch_code,
         "supplier_id": batch.supplier_id,
         "supplier_name": batch.supplier.name,
@@ -43,7 +59,7 @@ def serialize(batch):
         "product_category": (
             batch.product.category if batch.product else None
         ),
-        "model_ready": ready_profile(batch.product) is not None,
+        "model_ready": model_ready,
         "quantity": batch.quantity,
         "manufacture_date": (
             batch.manufacture_date.isoformat()
@@ -61,7 +77,7 @@ def serialize(batch):
         "inspection_count": len(batch.inspections),
         "can_inspect": (
             batch.delivery_status == "Received"
-            and ready_profile(batch.product) is not None
+            and model_ready
         ),
     }
 
@@ -256,6 +272,8 @@ def create_batch():
 
     try:
 
+        db.session.flush()
+        db.session.add(DeliveryEvent(batch_id=batch.id, stage="Dispatched", created_at=batch.dispatched_at))
         db.session.commit()
 
     except IntegrityError:
@@ -309,6 +327,10 @@ def update_status(batch_id):
     current_status = batch.delivery_status
 
     if new_status == current_status:
+        if new_status == "Received" and "actual_quantity" in data:
+            receipt = DeliveryEvent.query.filter_by(batch_id=batch_id, stage="Received").first()
+            if receipt is None or type(data["actual_quantity"]) is not int or receipt.actual_quantity != data["actual_quantity"]:
+                return jsonify(error="Receipt is already recorded"), 409
         return jsonify(serialize(batch))
 
     if TRANSITIONS.get(current_status) != new_status:
@@ -320,11 +342,66 @@ def update_status(batch_id):
             )
         }), 409
 
-    batch.delivery_status = new_status
-
+    actual = data.get("actual_quantity")
     if new_status == "Received":
-        batch.received_at = utc_now()
+        if type(actual) is not int or not 0 <= actual <= 2**31 - 1:
+            return jsonify(error="Enter a nonnegative actual received quantity"), 400
+    elif "actual_quantity" in data:
+        return jsonify(error="Actual quantity applies only to receipt"), 400
 
+    at = utc_now()
+    values = {"delivery_status": new_status}
+    if new_status == "Received":
+        values["received_at"] = at
+    changed = db.session.execute(
+        update(Batch).where(Batch.id == batch_id, Batch.delivery_status == current_status).values(**values)
+    )
+    if changed.rowcount != 1:
+        db.session.rollback()
+        return jsonify(error="Delivery status changed. Refresh and try again."), 409
+
+    db.session.add(DeliveryEvent(batch_id=batch_id, stage=new_status, actual_quantity=actual, created_at=at))
     db.session.commit()
+    return jsonify(serialize(batch))
 
+
+@batches_bp.get("/<int:batch_id>/qr.png")
+def batch_qr(batch_id):
+    from io import BytesIO
+    import qrcode
+    from PIL import Image, ImageDraw
+
+    batch = db.session.get(Batch, batch_id)
+    if batch is None:
+        return jsonify(error="Batch not found"), 404
+    image = BytesIO()
+    qr = qrcode.make(f"QUALITYVISION:{batch.batch_code}").convert("RGB")
+    label = Image.new("RGB", (qr.width, qr.height + 30), "white")
+    label.paste(qr, (0, 0))
+    ImageDraw.Draw(label).text((qr.width // 2, qr.height + 10), batch.batch_code, fill="black", anchor="mt")
+    label.save(image, format="PNG")
+    image.seek(0)
+    return send_file(image, mimetype="image/png", download_name=f"{batch.batch_code}.png")
+
+
+@batches_bp.post("/qr/decode")
+def decode_batch_qr():
+    from ..media import load_image
+    import cv2
+    import numpy as np
+
+    uploaded = request.files.get("image")
+    if not uploaded:
+        return jsonify(error="Upload a PNG or JPEG containing a batch QR label"), 400
+    try:
+        image = load_image(uploaded.stream)
+        payload, _, _ = cv2.QRCodeDetector().detectAndDecode(np.asarray(image))
+    except (ValueError, cv2.error):
+        return jsonify(error="Invalid QR image"), 400
+    prefix = "QUALITYVISION:"
+    if not payload.startswith(prefix):
+        return jsonify(error="No QualityVision batch QR code found"), 422
+    batch = Batch.query.filter_by(batch_code=payload[len(prefix):]).first()
+    if batch is None:
+        return jsonify(error="Batch not found"), 404
     return jsonify(serialize(batch))

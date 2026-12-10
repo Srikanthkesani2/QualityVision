@@ -68,3 +68,9 @@ artifacts/evaluation/metrics.json
 Per-image predictions:
 
 artifacts/evaluation/predictions.csv
+
+## Custom training and sprint verification
+
+A custom job takes a seeded 80/20 split of distinct normal reference images. ResNet-18 extracts intermediate features, PatchCore builds a normal feature memory bank, and held-out normal images set the 95th percentile image-score threshold and 99th percentile pixel reference. The worker validates the saved checkpoint and calibration through the production inference engine before registering it. These measurements are calibration statistics. The custom workflow reports no accuracy, precision, recall or AUROC without independent labeled evaluation.
+
+The original built-in checkpoints and benchmark images were unavailable in the sprint workspace. Historical repository evaluation artifacts were preserved. The sprint verification uses synthetic media and a real locally trained custom checkpoint to test software behaviour, without extrapolating those results to industrial defect detection.

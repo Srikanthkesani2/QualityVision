@@ -45,7 +45,7 @@ generated heatmaps and model artifacts.
 
 | Service | Port |
 |---------|------|
-| Flask Backend | 8000 |
+| Flask Backend | 8000 (local default) |
 | Vite Frontend | 5173 |
 
 ## Data Flow
@@ -76,6 +76,26 @@ cloud database or production authentication.
 
 ## Known Limitations
 
-The current AI model is developed for
-bottle images. General industrial
-deployment requires additional validation.
+Built-in models are scoped to their corresponding MVTec AD categories and capture conditions. General industrial deployment requires independent validation.
+
+## QualityVision 2.0 local workflows
+
+Vite serves the React operator console. The browser calls Flask over loopback. Flask stores records in SQLite and streams media from local storage. PatchCore inference and the background custom-training worker share an exclusive compute lock. A session advances one observation per API call and commits its inspection and queue position in one database transaction. The supported setup uses one Flask process.
+
+### Database schema
+
+| Table | Important fields and relationships |
+| --- | --- |
+| `suppliers` | Unique supplier code, name, contact and status |
+| `products` | Unique SKU, category, description and status |
+| `model_profiles` | Product FK, unique product/version pair, checkpoint, calibration, optional evaluation and state |
+| `batches` | Unique batch code, supplier FK, nullable legacy product FK, expected quantity and delivery state |
+| `delivery_events` | Batch FK, unique batch/stage, timestamp and nullable measured receipt quantity |
+| `inspection_sessions` | Batch FK, pinned model profile FK, mode and creation time |
+| `inspection_session_items` | Session FK, stored observation, optional video timestamp and track, error or unique inspection FK |
+| `inspections` | Batch FK, evidence filenames, score, threshold, version, AI flag and manual decision |
+| `training_jobs` | Product FK, unique work token, version and persisted status |
+
+Startup creates missing tables and adds the nullable `batches.product_id` column to older databases. Bottle aliases from existing batches are linked to the built-in Bottle SKU where the link is absent. Manual receipt quantities are never inferred from legacy records. Existing evaluations stay associated with their own model versions.
+
+Group regions come from foreground separation against sampled background colour or a user-selected grid. Recorded video only stores bounded observations with approximate temporal association. Analytics aggregate those observations and review decisions separately from delivery quantities.

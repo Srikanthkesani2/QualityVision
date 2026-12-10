@@ -1,11 +1,10 @@
 
 import uuid
-import warnings
 
 from pathlib import Path
 from threading import Lock
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from ..media import load_image
 
 from flask import (
     Blueprint,
@@ -15,6 +14,8 @@ from flask import (
     send_from_directory,
 )
 
+from ..compute import ComputeBusy, compute_slot
+from ..model_registry import model_paths
 from ..extensions import db
 from ..models import Batch, Inspection, utc_now
 
@@ -38,8 +39,7 @@ def get_engine(profile):
 
     global engine, engine_key
 
-    checkpoint = ROOT / profile.checkpoint_path
-    calibration = ROOT / profile.calibration_path
+    checkpoint, calibration = model_paths(profile)
 
     key = (
         profile.model_version,
@@ -171,106 +171,49 @@ def create_inspection():
 
     image_path = upload_dir / file_name
 
+    try:
+        load_image(uploaded.stream).save(image_path)
+    except (ValueError, OSError) as error:
+        image_path.unlink(missing_ok=True)
+        return jsonify(error=str(error)), 400
+
     heatmap_path = None
-
     try:
-
-        with warnings.catch_warnings():
-
-            warnings.simplefilter(
-                "error",
-                Image.DecompressionBombWarning,
-            )
-
-            with Image.open(uploaded.stream) as image:
-
-                if image.format not in {"PNG", "JPEG"}:
-
-                    return jsonify({
-                        "error": "Invalid image format"
-                    }), 400
-
-                if image.width * image.height > 20000000:
-
-                    return jsonify({
-                        "error": "Image resolution is too large"
-                    }), 400
-
-                image = ImageOps.exif_transpose(image)
-
-                image = image.convert("RGB")
-
-                image.thumbnail((2048, 2048))
-
-                image.save(
-                    image_path,
-                    format="PNG",
-                )
-
-    except (
-        UnidentifiedImageError,
-        Image.DecompressionBombError,
-        Image.DecompressionBombWarning,
-        OSError,
-        ValueError,
-    ):
-
-        image_path.unlink(missing_ok=True)
-
-        return jsonify({
-            "error": "Invalid or corrupted image"
-        }), 400
-
-    try:
-
-        with engine_lock:
-
-            result = get_engine(profile).inspect(image_path)
-
-        heatmap_path = Path(
-            result["heatmap_image"]
-        )
-
-        item = Inspection(
-            inspection_code=(
-                "INS-" + result["inspection_id"].upper()
-            ),
-            batch_id=batch.id,
-            original_image=image_path.name,
-            heatmap_image=heatmap_path.name,
-            anomaly_score=result["anomaly_score"],
-            threshold=result["threshold"],
-            ai_status=result["ai_status"],
-            model_version=result["model_version"],
-            processing_time_ms=result["processing_time_ms"],
-            manual_decision="Pending",
-        )
-
-        db.session.add(item)
-
+        item, heatmap_path = inspect_file(batch.id, profile, image_path)
         db.session.commit()
-
-    except Exception:
-
-        db.session.rollback()
-
+    except ComputeBusy as error:
         image_path.unlink(missing_ok=True)
-
+        return jsonify(error=str(error)), 409
+    except Exception:
+        db.session.rollback()
+        image_path.unlink(missing_ok=True)
         if heatmap_path is not None:
-
             heatmap_path.unlink(missing_ok=True)
-
-        current_app.logger.exception(
-            "Inspection failed"
-        )
-
-        return jsonify({
-            "error": (
-                "AI inspection failed. Check backend logs."
-            )
-        }), 500
+        current_app.logger.exception("Inspection failed")
+        return jsonify(error="AI inspection failed. Check backend logs."), 500
 
     return jsonify(serialize(item)), 201
+
+
+def inspect_file(batch_id, profile, image_path):
+    with engine_lock, compute_slot():
+        result = get_engine(profile).inspect(image_path)
+
+    heatmap_path = Path(result["heatmap_image"])
+    item = Inspection(
+        inspection_code="INS-" + result["inspection_id"].upper(),
+        batch_id=batch_id,
+        original_image=image_path.name,
+        heatmap_image=heatmap_path.name,
+        anomaly_score=result["anomaly_score"],
+        threshold=result["threshold"],
+        ai_status=result["ai_status"],
+        model_version=result["model_version"],
+        processing_time_ms=result["processing_time_ms"],
+        manual_decision="Pending",
+    )
+    db.session.add(item)
+    return item, heatmap_path
 
 
 @inspections_bp.get("")

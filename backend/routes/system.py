@@ -132,7 +132,7 @@ def model_information():
         "calibration": calibration,
         "evaluation": metrics,
         "limitations": [
-            f"Evaluated on the MVTec AD {product.title()} category.",
+            f"Evaluation scope is the MVTec AD {product.title()} category." if metrics else "No evaluation results are available for this model.",
             "Performance on unrelated products is not validated.",
             "Anomaly scores are not confidence percentages.",
             "Human review is required for quality decisions.",

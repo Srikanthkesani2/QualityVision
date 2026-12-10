@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "motion/react";
+import { useState, type ChangeEvent } from "react";
 import { Check } from "lucide-react";
-import { api, type Batch } from "@/lib/api";
+import { api, assetUrl, type Batch } from "@/lib/api";
 import { useBatches, useMut } from "@/lib/queries";
-import { DELIVERY_STAGES, nextStage, stageIndex } from "@/lib/rules";
+import { DELIVERY_STAGES, key, nextStage, stageIndex } from "@/lib/rules";
 import { date } from "@/lib/format";
 import { pageHead } from "@/lib/head";
-import { EmptyState, ErrorState, Notice, PageHeader, Rows } from "@/components/qv/kit";
+import { EmptyState, ErrorState, PageHeader, Rows } from "@/components/qv/kit";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -18,14 +19,17 @@ export const Route = createFileRoute("/delivery")({
 function Timeline({ b }: { b: Batch }) {
   const idx = Math.max(stageIndex(b.delivery_status), 0);
   const next = nextStage(b.delivery_status);
-  const m = useMut((s: string) => api.setBatchStatus(b.id, s), ["batches", "dashboard"], "Delivery status updated");
-  const stamps = [b.dispatched_at, null, b.received_at];
+  const [actual, setActual] = useState("");
+  const m = useMut((s: string) => api.setBatchStatus(b.id, s, s === "received" ? Number(actual) : undefined), ["batches", "dashboard"], "Delivery status updated");
+  const stamps = DELIVERY_STAGES.map((stage) => b.delivery_events.find((event) => key(event.stage) === stage.value)?.at);
   return (
     <article className="grid gap-6 border border-border bg-surface/60 p-5 lg:grid-cols-[260px_minmax(0,1fr)_auto] lg:items-center">
       <div className="min-w-0">
         <div className="font-mono text-primary">{b.batch_code}</div>
         <div className="mt-1 truncate font-display text-lg">{b.product_name}</div>
-        <div className="text-xs text-muted-foreground">{b.supplier_name} · Qty {b.quantity}</div>
+        <div className="text-xs text-muted-foreground">{b.supplier_name} · Expected {b.expected_quantity}</div>
+        {b.actual_quantity !== null && <div className="text-sm">Received {b.actual_quantity} · Short {b.shortage} · Excess {b.excess}</div>}
+        <a className="text-sm text-primary underline" href={assetUrl(b.qr_url) ?? ""} target="_blank" rel="noreferrer">Open printable QR label</a>
       </div>
       <ol className="relative grid grid-cols-3">
         <div className="absolute left-[16.6%] right-[16.6%] top-3 h-px bg-border" />
@@ -47,10 +51,16 @@ function Timeline({ b }: { b: Batch }) {
       </ol>
       <div className="lg:justify-self-end">
         {next ? (
-          <Button variant="outline" className="rounded-none" disabled={m.isPending} onClick={() => m.mutate(next.value)}>Mark {next.label.toLowerCase()} →</Button>
+          <form onSubmit={(event) => { event.preventDefault(); m.mutate(next.value); }}>
+            {next.value === "received" && <label className="mb-2 block text-sm">Actual quantity
+              <input className="ml-2 w-24 border border-input bg-background p-1" type="number" min={0} step={1} max={2147483647} required value={actual} onChange={(event) => setActual(event.target.value)} />
+            </label>}
+            <Button type="submit" variant="outline" className="rounded-none" disabled={m.isPending}>Mark {next.label.toLowerCase()}</Button>
+          </form>
         ) : (
           <span className="label-mono !text-primary">Delivery complete</span>
         )}
+        {m.isError && <ErrorState error={m.error} />}
       </div>
     </article>
   );
@@ -58,12 +68,28 @@ function Timeline({ b }: { b: Batch }) {
 
 function Delivery() {
   const list = useBatches();
+  const [selected, setSelected] = useState<number | null>(null);
+  const scan = useMut(api.decodeQR, [], "Batch QR recognized");
+  const scanFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) scan.mutate(file, {onSuccess: (batch) => setSelected(batch.id)});
+    event.target.value = "";
+  };
   return (
     <div>
       <PageHeader index="04" title="Delivery tracking" lead="Dispatched → In transit → Received. Updates are manual and move forward one stage at a time." />
-      <div className="mb-6"><Notice tone="cyan">No GPS, maps or arrival estimates are used. Timestamps come from manual status updates recorded by the backend.</Notice></div>
+      <div className="mb-6 space-y-2">
+        <label className="block">Find batch by QR image
+          <input className="ml-2" type="file" accept="image/png,image/jpeg" disabled={scan.isPending} onChange={scanFile} />
+        </label>
+        <label className="block sm:hidden">Photograph QR label
+          <input className="ml-2" type="file" accept="image/*" capture="environment" disabled={scan.isPending} onChange={scanFile} />
+        </label>
+        {scan.isError && <ErrorState error={scan.error} />}
+        {selected !== null && <Button variant="outline" onClick={() => setSelected(null)}>Show all batches</Button>}
+      </div>
       {list.isPending ? <Rows /> : list.isError ? <ErrorState error={list.error} retry={() => list.refetch()} /> : !list.data?.length ? <EmptyState title="No batches to track" /> : (
-        <div className="space-y-3">{list.data.map((b) => <Timeline key={b.id} b={b} />)}</div>
+        <div className="space-y-3">{list.data.filter((b) => selected === null || selected === b.id).map((b) => <Timeline key={b.id} b={b} />)}</div>
       )}
     </div>
   );

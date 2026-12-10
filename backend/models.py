@@ -314,3 +314,52 @@ class ModelProfile(db.Model):
             name="valid_model_profile_status",
         ),
     )
+
+
+class DeliveryEvent(db.Model):
+    __tablename__ = "delivery_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), nullable=False)
+    stage = db.Column(db.String(30), nullable=False)
+    actual_quantity = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (db.UniqueConstraint("batch_id", "stage"),)
+
+
+class InspectionSession(db.Model):
+    __tablename__ = "inspection_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batches.id"), nullable=False, index=True)
+    profile_id = db.Column(db.Integer, db.ForeignKey("model_profiles.id"), nullable=False)
+    mode = db.Column(db.String(10), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    profile = db.relationship("ModelProfile")
+    items = db.relationship("SessionItem", order_by="SessionItem.id")
+
+
+class SessionItem(db.Model):
+    __tablename__ = "inspection_session_items"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, db.ForeignKey("inspection_sessions.id"), nullable=False, index=True)
+    inspection_id = db.Column(db.Integer, db.ForeignKey("inspections.id"), unique=True)
+    filename = db.Column(db.String(64))
+    label = db.Column(db.String(255), nullable=False)
+    timestamp_ms = db.Column(db.Integer)
+    track_id = db.Column(db.Integer)
+    error = db.Column(db.String(255))
+    inspection = db.relationship("Inspection")
+
+
+class TrainingJob(db.Model):
+    __tablename__ = "training_jobs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False, index=True)
+    token = db.Column(db.String(32), unique=True, nullable=False)
+    version = db.Column(db.String(100), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Running")
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)

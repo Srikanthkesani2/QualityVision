@@ -12,7 +12,7 @@ export const Route = createFileRoute("/settings")({
   component: Settings,
 });
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "2.0.0";
 const yes = (v: unknown) => (v === true || String(v).toLowerCase() === "ok" || String(v).toLowerCase() === "connected" ? <Tag tone="lime">Available</Tag> : <Tag tone="signal">Unavailable</Tag>);
 
 function Settings() {
@@ -56,9 +56,9 @@ function Settings() {
         </Panel>
         <Panel title="System limitations">
           <div className="space-y-3">
-            <Notice>QualityVision includes separately evaluated Bottle, Screw and Tile models. Inspection requires an available product-specific model. Human review is required.</Notice>
+            <Notice>Bottle, Screw and Tile use separate local model files when installed. Human review is required.</Notice>
             <Notice>Batch tracking does not prove authenticity; reports cover submitted images only.</Notice>
-            <Notice tone="cyan">Backup and reset are not available because the backend does not provide them.</Notice>
+            <Notice tone="cyan">Use the local backup commands in the installation guide to create, verify, or restore an archive.</Notice>
           </div>
         </Panel>
       </div>

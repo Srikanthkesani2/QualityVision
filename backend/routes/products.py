@@ -1,12 +1,9 @@
-from pathlib import Path
-
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Product, ModelProfile
-
-ROOT = Path(__file__).resolve().parents[2]
+from ..model_registry import calibration_values
 
 products_bp = Blueprint(
     "products",
@@ -30,13 +27,9 @@ def ready_profile(product):
 
     profile = profiles[0]
 
-    if not all(
-        (ROOT / path).is_file()
-        for path in (
-            profile.checkpoint_path,
-            profile.calibration_path,
-        )
-    ):
+    try:
+        calibration_values(profile)
+    except (OSError, ValueError, OverflowError):
         return None
 
     return profile

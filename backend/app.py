@@ -50,6 +50,7 @@ def create_app(test_config=None):
         app.config["UPLOAD_FOLDER"],
         app.config["HEATMAP_FOLDER"],
         app.config["MODEL_FOLDER"],
+        app.config["REFERENCE_FOLDER"],
         app.config["EVALUATION_FOLDER"],
     ]
 
@@ -73,6 +74,15 @@ def create_app(test_config=None):
         )
 
         db.create_all()
+        # The original single-product database predates this nullable link.
+        with db.engine.begin() as conn:
+            columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(batches)")}
+            if "product_id" not in columns:
+                conn.exec_driver_sql("ALTER TABLE batches ADD COLUMN product_id INTEGER REFERENCES products(id)")
+
+        if app.config.get("SEED_BUILTINS", not app.testing):
+            from .model_registry import seed_catalogue
+            seed_catalogue()
 
     @app.get("/")
     def home():
@@ -135,11 +145,17 @@ def create_app(test_config=None):
             "evaluation_file_exists": evaluation_exists,
         }), 200 if healthy else 503
 
+    @app.before_request
+    def set_session_upload_limit():
+        from flask import request
+        if request.endpoint in {"sessions.create", "training.upload"}:
+            request.max_content_length = 32 * 1024 * 1024
+
     @app.errorhandler(413)
     def file_too_large(error):
 
         return jsonify({
-            "error": "File exceeds the 10 MB limit"
+            "error": "Upload exceeds the size limit for this operation"
         }), 413
 
     from .routes.suppliers import suppliers_bp
@@ -151,6 +167,10 @@ def create_app(test_config=None):
 
     from .routes.products import products_bp
     app.register_blueprint(products_bp)
+    from .routes.sessions import sessions_bp
+    app.register_blueprint(sessions_bp)
+    from .routes.training import training_bp
+    app.register_blueprint(training_bp)
 
     app.register_blueprint(suppliers_bp)
     app.register_blueprint(batches_bp)

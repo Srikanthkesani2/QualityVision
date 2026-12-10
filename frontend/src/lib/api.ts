@@ -54,6 +54,12 @@ export interface Batch {
   product_category: string | null;
   model_ready: boolean;
   quantity: number;
+  expected_quantity: number;
+  actual_quantity: number | null;
+  shortage: number | null;
+  excess: number | null;
+  delivery_events: {stage: string; at: string}[];
+  qr_url: string;
   manufacture_date: string;
   delivery_status: string;
   dispatched_at: string | null;
@@ -89,6 +95,33 @@ export interface Inspection {
   created_at: string;
   reviewed_at: string | null;
 }
+export type InspectionMode = "single" | "bulk" | "group" | "video";
+export interface SessionSummary {
+  id: number;
+  batch_id: number;
+  mode: InspectionMode;
+  model_version: string;
+  created_at: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+  complete: boolean;
+}
+export interface InspectionRun extends SessionSummary {
+  items: {id: number; label: string; timestamp_ms: number | null; track_id: number | null; error: string | null; result: Inspection | null}[];
+}
+export interface TrainingStatus {
+  reference_count: number;
+  weights_available: boolean;
+  compute_busy: boolean;
+  jobs: {id: number; version: string; status: string; log: string}[];
+  models: {id: number; version: string; status: string}[];
+}
+type ObservationCounts = {observations: number; ai_flagged: number; accepted: number; rejected: number; pending: number};
+export interface Analytics {
+  suppliers: (ObservationCounts & {id: number; name: string; batches: number; received_batches: number; measured_receipts: number; shortage: number; excess: number})[];
+  product_trends: (ObservationCounts & {product_id: number | null; product: string; date: string})[];
+}
 export interface Dashboard {
   total_suppliers: number | null;
   active_suppliers: number | null;
@@ -108,6 +141,7 @@ export interface BatchReport {
   summary: Record<string, number | null>;
   inspections: Inspection[];
   disclaimer: string;
+  sessions: SessionSummary[];
 }
 export interface ModelInfo {
   model_name: string | null;
@@ -217,6 +251,15 @@ export const api = {
   products: () => request<Product[]>("/api/products"),
   createProduct: (b: {sku:string;name:string;category:string}) => request<Product>("/api/products", json("POST",b)),
   updateProduct: (id:number,b:{name?:string;status?:string}) => request<Product>(`/api/products/${id}`,json("PATCH",b)),
+  training: (id: number) => request<TrainingStatus>(`/api/products/${id}/training`),
+  uploadReferences: (id: number, files: File[]) => {
+    const body = new FormData();
+    for (const file of files) body.append("files", file);
+    return request<{accepted: number; errors: {file: string; error: string}[]}>(`/api/products/${id}/references`, {method: "POST", body});
+  },
+  startTraining: (id: number) => request(`/api/products/${id}/training`, {method: "POST"}),
+  activateModel: (productId: number, modelId: number) => request(`/api/products/${productId}/models/${modelId}/activate`, {method: "POST"}),
+  analytics: () => request<Analytics>("/api/reports/analytics"),
   health: () => request<Health>("/api/health"),
   suppliers: (q?: Query) => request<Supplier[]>(`/api/suppliers${qs(q)}`),
   supplier: (id: number) => request<Supplier>(`/api/suppliers/${id}`),
@@ -226,8 +269,29 @@ export const api = {
   batches: (q?: Query) => request<Batch[]>(`/api/batches${qs(q)}`),
   batch: (id: number) => request<Batch>(`/api/batches/${id}`),
   createBatch: (b: BatchInput) => request<Batch>("/api/batches", json("POST", b)),
-  setBatchStatus: (id: number, delivery_status: string) =>
-    request<Batch>(`/api/batches/${id}/status`, json("PATCH", { delivery_status: canonicalStatus(delivery_status) })),
+  setBatchStatus: (id: number, delivery_status: string, actual_quantity?: number) =>
+    request<Batch>(`/api/batches/${id}/status`, json("PATCH", { delivery_status: canonicalStatus(delivery_status), actual_quantity })),
+  decodeQR: (image: File) => {
+    const body = new FormData();
+    body.append("image", image);
+    return request<Batch>("/api/batches/qr/decode", {method: "POST", body});
+  },
+  sessions: (batch_id: number) => request<SessionSummary[]>(`/api/inspection-sessions${qs({batch_id})}`),
+  session: (id: number) => request<InspectionRun>(`/api/inspection-sessions/${id}`),
+  startSession: (batchId: number, mode: InspectionMode, files: File[], grid?: [number, number]) => {
+    const body = new FormData();
+    body.append("batch_id", String(batchId));
+    body.append("mode", mode);
+    for (const file of files) body.append("files", file);
+    if (grid) {
+      body.append("layout", "grid");
+      body.append("rows", String(grid[0]));
+      body.append("columns", String(grid[1]));
+    }
+    return request<InspectionRun>("/api/inspection-sessions", {method: "POST", body});
+  },
+  advanceSession: (id: number, item_id: number) =>
+    request<InspectionRun>(`/api/inspection-sessions/${id}/advance`, json("POST", {item_id})),
   inspections: (q?: Query) => request<Inspection[]>(`/api/inspections${qs(q)}`),
   inspection: (id: number) => request<Inspection>(`/api/inspections/${id}`),
   inspect: (batch_id: number, image: File) => {

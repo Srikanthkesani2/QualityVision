@@ -1,9 +1,9 @@
-import { BulkInspection } from "@/components/qv/BulkInspection";
+import { InspectionStudio } from "@/components/qv/InspectionStudio";
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ImagePlus, Loader2, ScanSearch, X } from "lucide-react";
-import { api, ApiError, assetUrl, type Inspection, type Sample } from "@/lib/api";
+import { api, ApiError, assetUrl, type Inspection, type InspectionMode, type Sample } from "@/lib/api";
 import { useBatches, useMut, useSamples } from "@/lib/queries";
 import { pageHead } from "@/lib/head";
 import { DecisionForm, Metrics } from "@/components/qv/InspectionResult";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/inspect")({
   validateSearch: (s: Record<string, unknown>): { batch?: number } => (Number(s["batch"]) > 0 ? { batch: Number(s["batch"]) } : {}),
-  head: pageHead("AI inspection laboratory", "Upload product images and run local PatchCore anomaly detection."),
+  head: pageHead("Inspection Studio", "Inspect product images and recorded video with local PatchCore."),
   component: Lab,
 });
 
@@ -25,6 +25,7 @@ function Lab() {
   const search = Route.useSearch();
   const batches = useBatches();
   const received = batches.data?.filter((b) => b.can_inspect) ?? [];
+  const [mode, setMode] = useState<InspectionMode>("single");
   const [batchId, setBatchId] = useState<number | null>(search.batch ?? null);
   const selectedBatch = received.find((b) => b.id === batchId);
   const category = selectedBatch?.product_category ?? null;
@@ -48,7 +49,15 @@ function Lab() {
   const [result, setResult] = useState<Inspection | null>(null);
   const [loadingSample, setLoadingSample] = useState<string | number | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const run = useMut((v: { b: number; f: File }) => api.inspect(v.b, v.f), ["inspections", "dashboard", "batches", "report"], "Inspection complete");
+  const run = useMut((v: { b: number; f: File }) => api.startSession(v.b, "single", [v.f]).then(async (session) => {
+    const item = session.items[0];
+    if (!item) throw new Error("Session returned no image");
+    if (item.error) throw new Error(item.error);
+    const completed = await api.advanceSession(session.id, item.id);
+    const outcome = completed.items[0];
+    if (!outcome?.result) throw new Error(outcome?.error ?? "Session is ready to resume");
+    return outcome.result;
+  }), ["inspections", "dashboard", "batches", "report"], "Inspection complete");
 
   useEffect(() => {
     if (!file) return setPreview(null);
@@ -98,42 +107,43 @@ function Lab() {
       <div className="tech-grid pointer-events-none absolute -inset-x-8 -top-8 h-72 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <header className="relative mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end">
         <div>
-          <div className="label-mono mb-3"><span className="text-primary">05</span> · Optical inspection laboratory</div>
+          <div className="label-mono mb-3"><span className="text-primary">05</span> · Inspection Studio</div>
           <h1 className="font-display text-5xl font-medium leading-[0.95] md:text-6xl">Inspect.<br /><span className="text-cyan">Measure.</span> Decide.</h1>
         </div>
         <Notice>
           {selectedBatch
-            ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `The product-specific PatchCore model was evaluated on MVTec AD ${category} images.` : "Use the registered product model and its capture guidelines."} Performance on unrelated products or capture conditions is not established. Human review is required.</>
-            : "Select a received batch to use its product-specific PatchCore model. Bottle, Screw and Tile have separate evaluated models. Human review is required."}
+            ? <>Selected product: <strong className="text-foreground">{selectedBatch.product_name}</strong>. {supported ? `Use ${category} images captured under conditions comparable to the model’s reference data.` : "Use the registered product model and its capture guidelines."} Performance on unrelated products or capture conditions is not established. Human review is required.</>
+            : "Select a received batch to use its product-specific PatchCore model. Bottle, Screw and Tile can use separate local models. Human review is required."}
         </Notice>
       </header>
-      <BulkInspection key={batchId ?? "none"} batchId={selectedBatch?.id ?? null}/>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">Received batch
+          <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={batchId ?? ""} disabled={pending} onChange={(e) => {
+            sampleRequest.current += 1;
+            setBatchId(e.target.value ? Number(e.target.value) : null);
+            setFile(null); setResult(null); setFileErr(null); setLoadingSample(null);
+            setSampleCategory("all"); setSamplePage(0); run.reset();
+          }}>
+            <option value="">{batches.isPending ? "Loading batches…" : "Select a received batch with a ready model"}</option>
+            {received.map((b) => <option key={b.id} value={b.id}>{b.batch_code} — {b.product_name}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">Inspection mode
+          <select className="mt-1 h-10 w-full border border-input bg-background px-3" value={mode} disabled={pending} onChange={(e) => setMode(e.target.value as InspectionMode)}>
+            <option value="single">Single image</option>
+            <option value="bulk">Bulk images</option>
+            <option value="group">Group photograph</option>
+            <option value="video">Recorded video</option>
+          </select>
+        </label>
+      </div>
+      {batches.isError && <ErrorState error={batches.error} retry={() => batches.refetch()} />}
+      <InspectionStudio key={`${batchId}-${mode}`} batchId={batchId} ready={Boolean(selectedBatch)} mode={mode} />
+      {mode === "single" && (
 
       <div className="relative grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)_380px]">
         {/* Column 1: setup */}
         <div className="space-y-6">
-          <Panel title="01 · Batch">
-            {batches.isError ? <ErrorState error={batches.error} retry={() => batches.refetch()} /> : (
-              <>
-                <label htmlFor="lab-batch" className="sr-only">Received batch</label>
-                <select id="lab-batch" className="h-10 w-full border border-input bg-background px-3 text-sm" value={batchId ?? ""} disabled={pending} onChange={(e) => {
-                  sampleRequest.current += 1;
-                  setBatchId(e.target.value ? Number(e.target.value) : null);
-                  setFile(null);
-                  setResult(null);
-                  setFileErr(null);
-                  setLoadingSample(null);
-                  setSampleCategory("all");
-                  setSamplePage(0);
-                  run.reset();
-                }}>
-                  <option value="">{batches.isPending ? "Loading batches…" : received.length ? "Select received batch" : "No received batches"}</option>
-                  {received.map((b) => <option key={b.id} value={b.id}>{b.batch_code} — {b.product_name}</option>)}
-                </select>
-                <p className="mt-2 text-xs text-muted-foreground">Only received batches with an available AI model can be inspected.</p>
-              </>
-            )}
-          </Panel>
           <Panel title="02 · Sample gallery" meta={samples.data ? `${samples.data.length}` : undefined}>
             {!selectedBatch ? <p className="text-xs text-muted-foreground">Select a batch to load its product samples.</p> : !supported ? <p className="text-xs text-muted-foreground">No benchmark gallery for this product. Upload your own image.</p> : samples.isPending ? <p className="label-mono">Loading…</p> : samples.isError ? <p className="text-xs text-muted-foreground">Product samples could not be loaded.</p> : !samples.data?.length ? <p className="text-xs text-muted-foreground">No local samples.</p> : (
               <div className="space-y-3">
@@ -252,6 +262,7 @@ function Lab() {
           )}
         </Panel>
       </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,6 +12,12 @@ class Config:
     )
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    REFERENCE_FOLDER = ROOT / "data" / "reference"
+    RESNET18_WEIGHTS = Path(os.environ.get(
+        "QV_RESNET18_WEIGHTS", Path(os.environ.get("TORCH_HOME", Path.home() / ".cache" / "torch"))
+        / "hub" / "checkpoints" / "resnet18-f37072fd.pth",
+    ))
 
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024
 
